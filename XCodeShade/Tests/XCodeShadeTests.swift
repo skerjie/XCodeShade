@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import Testing
@@ -92,6 +93,66 @@ struct XcodeThemeTests {
 
         #expect(builtIn.fileName == userCopy.fileName)
         #expect(builtIn.id != userCopy.id)
+    }
+}
+
+struct ThemePaletteTests {
+
+    private func writeTheme(_ plist: [String: Any]) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("XCodeShadeTest-\(UUID().uuidString).xccolortheme")
+        try PropertyListSerialization
+            .data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: url)
+        return url
+    }
+
+    @Test func readsBackgroundAndSyntaxColors() throws {
+        let url = try writeTheme([
+            "DVTSourceTextBackground": "0.1 0.2 0.3 1",
+            "DVTSourceTextSyntaxColors": [
+                "xcode.syntax.keyword": "1 0 0 1",
+                "xcode.syntax.identifier.type": "0 1 0 1",
+                "xcode.syntax.string": "0 0 1 1",
+                "xcode.syntax.comment": "0.5 0.5 0.5 1"
+            ]
+        ])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let palette = try #require(ThemePalette(contentsOf: url))
+
+        #expect(abs(palette.background.redComponent - 0.1) < 0.001)
+        #expect(abs(palette.background.blueComponent - 0.3) < 0.001)
+        #expect(palette.syntax.count == 4)
+        // Order must match the drawing order: keyword, type, string, comment.
+        #expect(abs(palette.syntax[0].redComponent - 1) < 0.001)
+        #expect(abs(palette.syntax[1].greenComponent - 1) < 0.001)
+        #expect(abs(palette.syntax[2].blueComponent - 1) < 0.001)
+    }
+
+    @Test func swatchHasRequestedSize() throws {
+        let url = try writeTheme([
+            "DVTSourceTextBackground": "0 0 0 1",
+            "DVTSourceTextSyntaxColors": ["xcode.syntax.keyword": "1 1 1 1"]
+        ])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let palette = try #require(ThemePalette(contentsOf: url))
+
+        #expect(palette.swatch(size: NSSize(width: 40, height: 20)).size == NSSize(width: 40, height: 20))
+    }
+
+    @Test func rejectsFileWithoutUsableColors() throws {
+        let url = try writeTheme(["DVTFontAndColorVersion": 1])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(ThemePalette(contentsOf: url) == nil)
+    }
+
+    @Test func rejectsMissingFile() {
+        let url = URL(fileURLWithPath: "/tmp/does-not-exist-\(UUID().uuidString).xccolortheme")
+
+        #expect(ThemePalette(contentsOf: url) == nil)
     }
 }
 

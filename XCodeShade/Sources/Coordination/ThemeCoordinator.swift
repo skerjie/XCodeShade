@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 import ServiceManagement
@@ -17,6 +18,8 @@ final class ThemeCoordinator: ObservableObject {
     // MARK: - Published State
 
     @Published private(set) var availableThemes: [XcodeTheme] = []
+    /// Preview images keyed by `XcodeTheme.id`, rebuilt on refresh so opening the menu is cheap.
+    @Published private(set) var swatches: [String: NSImage] = [:]
     @Published private(set) var lightThemeID: String?
     @Published private(set) var darkThemeID: String?
     @Published private(set) var isDarkMode: Bool
@@ -84,6 +87,9 @@ final class ThemeCoordinator: ObservableObject {
         // Also re-syncs the login item, which the user can change in System Settings.
         launchesAtLogin = SMAppService.mainApp.status == .enabled
         availableThemes = themeService.discoverThemes()
+        swatches = Dictionary(uniqueKeysWithValues: availableThemes.compactMap { theme in
+            ThemePalette(contentsOf: theme.fileURL).map { (theme.id, $0.swatch()) }
+        })
         lightThemeID = themeService.readThemeID(isDark: false)
         darkThemeID = themeService.readThemeID(isDark: true)
         applyThemeForCurrentAppearanceIfNeeded()

@@ -6,7 +6,7 @@ It supports separate Light and Dark theme assignments and automatically reapplie
 
 ## Features
 
-- Lists built-in and custom Xcode themes
+- Lists built-in and custom Xcode themes with a colour preview per row
 - One-click apply for current appearance slot
 - Explicit assignment for Light and Dark slots
 - Auto-reapply on `AppleInterfaceThemeChangedNotification`

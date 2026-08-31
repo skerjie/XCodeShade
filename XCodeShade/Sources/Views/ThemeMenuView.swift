@@ -97,10 +97,13 @@ struct ThemeMenuView: View {
     ) -> some View {
         Menu(title) {
             ForEach(themes) { theme in
-                Toggle(
-                    theme.displayName,
-                    isOn: Binding(get: { isChecked(theme) }, set: { _ in action(theme) })
-                )
+                Toggle(isOn: Binding(get: { isChecked(theme) }, set: { _ in action(theme) })) {
+                    if let swatch = coordinator.swatches[theme.id] {
+                        Label { Text(theme.displayName) } icon: { Image(nsImage: swatch) }
+                    } else {
+                        Text(theme.displayName)
+                    }
+                }
             }
         }
     }

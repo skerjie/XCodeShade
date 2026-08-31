@@ -32,7 +32,8 @@ swift scripts/generate-appicon.swift XCodeShade/Resources/Assets.xcassets/AppIco
 XCodeShade/Sources/
 ├── XCodeShadeApp.swift          # Entry point — MenuBarExtra(.menu)
 ├── Models/
-│   └── XcodeTheme.swift         # Theme value type; id = file name
+│   ├── XcodeTheme.swift         # Theme value type; id = source + file name
+│   └── ThemePalette.swift       # Parses .xccolortheme colors, draws the menu swatch
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
 │   └── AppearanceMonitor.swift  # System appearance observer (DistributedNotificationCenter)
@@ -105,7 +106,9 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
    shares its file name, so the two are not interchangeable.
 3. `reloadXcodeTheme()` restores the original `IDEAppearance` value. A user who pinned
    Xcode to Light or Dark keeps that choice.
-4. The appearance subscription uses `.dropFirst()`; the replayed current value would
+4. Swatches are rendered once per `refreshThemes()` and cached by `XcodeTheme.id`.
+   Rendering them while building the menu would reparse every theme file on each open.
+5. The appearance subscription uses `.dropFirst()`; the replayed current value would
    otherwise duplicate the apply that `refreshThemes()` already performed in `init`.
 
 ## Signing
