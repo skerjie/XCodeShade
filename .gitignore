@@ -70,3 +70,6 @@ Derived/
 Tuist/.build
 ### Release artifacts ###
 .release/
+
+### Local tool state ###
+.claude/settings.local.json
