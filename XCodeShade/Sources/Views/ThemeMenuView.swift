@@ -69,6 +69,13 @@ struct ThemeMenuView: View {
             Button("Refresh Themes") { coordinator.refreshThemes() }
             Button("Print Diagnostics to Console") { coordinator.printDiagnostics() }
             Button("Reveal User Themes in Finder") { revealUserThemesFolder() }
+            Toggle(
+                "Launch at Login",
+                isOn: Binding(
+                    get: { coordinator.launchesAtLogin },
+                    set: { coordinator.setLaunchAtLogin($0) }
+                )
+            )
             Divider()
             Button("Quit XCodeShade") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")

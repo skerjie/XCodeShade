@@ -15,7 +15,23 @@ let project = Project(
                 "XCodeShade/Resources/Assets.xcassets",
                 "XCodeShade/Resources/Preview Content/**"
             ],
-            entitlements: .file(path: "XCodeShade/Resources/XCodeShade.entitlements")
+            entitlements: .file(path: "XCodeShade/Resources/XCodeShade.entitlements"),
+            settings: .settings(
+                base: [
+                    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+                    "DEVELOPMENT_TEAM": "QMNXFRSMX5",
+                    "ENABLE_HARDENED_RUNTIME": "YES"
+                ],
+                configurations: [
+                    // Automatic signing keeps local runs painless.
+                    .debug(name: "Debug", settings: ["CODE_SIGN_STYLE": "Automatic"]),
+                    // Notarization requires Developer ID plus the hardened runtime.
+                    .release(name: "Release", settings: [
+                        "CODE_SIGN_STYLE": "Manual",
+                        "CODE_SIGN_IDENTITY": "Developer ID Application"
+                    ])
+                ]
+            )
         ),
         .target(
             name: "XCodeShadeTests",

@@ -12,6 +12,7 @@ It supports separate Light and Dark theme assignments and automatically reapplie
 - Auto-reapply on `AppleInterfaceThemeChangedNotification`
 - Diagnostics menu item for current Xcode preference keys
 - Reveal custom themes directory in Finder
+- Launch at Login toggle (`SMAppService`)
 - Agent app (`LSUIElement = YES`), no Dock icon
 - Warns in the menu when a configured theme file is missing
 
@@ -28,6 +29,11 @@ tuist generate
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' build
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' -derivedDataPath Derived/Test test
 ```
+
+## Release
+
+`./scripts/release.sh` builds Release, signs with Developer ID, notarizes, staples and
+zips the app. It needs a notarytool keychain profile — see the script header.
 
 ## Theme Keys Used
 

@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import ServiceManagement
 import os
 
 /// Central coordinator that bridges theme discovery and Xcode preference writes.
@@ -21,6 +22,7 @@ final class ThemeCoordinator: ObservableObject {
     @Published private(set) var isDarkMode: Bool
     /// Non-nil when the last apply could not complete, e.g. the configured theme file is gone.
     @Published private(set) var statusMessage: String?
+    @Published private(set) var launchesAtLogin: Bool = SMAppService.mainApp.status == .enabled
 
     private let themeService: ThemeServicing
     private let appearanceMonitor: AppearanceMonitoring
@@ -59,8 +61,28 @@ final class ThemeCoordinator: ObservableObject {
         apply(theme, isDark: true)
     }
 
+    /// Register or unregister the app as a login item.
+    ///
+    /// Requires a signed bundle: an unsigned or ad-hoc build throws "Operation not permitted".
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            statusMessage = nil
+        } catch {
+            logger.error("Login item update failed: \(error.localizedDescription, privacy: .public)")
+            statusMessage = "Could not update Launch at Login"
+        }
+        launchesAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
     /// Re-scan theme directories for new or removed themes.
     func refreshThemes() {
+        // Also re-syncs the login item, which the user can change in System Settings.
+        launchesAtLogin = SMAppService.mainApp.status == .enabled
         availableThemes = themeService.discoverThemes()
         lightThemeID = themeService.readThemeID(isDark: false)
         darkThemeID = themeService.readThemeID(isDark: true)
