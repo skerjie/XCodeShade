@@ -57,6 +57,7 @@ XCodeShade/Tests/
 - `XCFontAndColorCurrentDarkTheme` — theme assigned to dark appearance slot.
 - `DVTFontAndColorCurrentTheme` — currently active theme (applied immediately).
 - `IDEAppearance` — Xcode appearance mode (`0` follow system, `1` light, `2` dark).
+  Used only as a reload trigger: the value is nudged and immediately restored, never overwritten.
 
 ### App domain
 
@@ -80,14 +81,34 @@ Fix implemented:
 - Preferences writes migrated from shell `defaults` to `CFPreferences` API.
 - Added diagnostics menu action (`Print Diagnostics to Console`).
 
+## Slot integrity rules
+
+These are the invariants behind the current implementation. Breaking one reintroduces a
+data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCoordinator`.
+
+1. `readThemeID(isDark:)` returns the raw slot value and **must not** fall back to
+   `DVTFontAndColorCurrentTheme`. The coordinator writes that value back to disk, so a
+   fallback would copy the light theme into the dark slot (and vice versa) permanently.
+2. `XcodeTheme.id` (`builtin:`/`user:` + file name) identifies a menu row; `fileName` is
+   what goes into Xcode preferences. A user theme is often a copy of a built-in one and
+   shares its file name, so the two are not interchangeable.
+3. `reloadXcodeTheme()` restores the original `IDEAppearance` value. A user who pinned
+   Xcode to Light or Dark keeps that choice.
+4. The appearance subscription uses `.dropFirst()`; the replayed current value would
+   otherwise duplicate the apply that `refreshThemes()` already performed in `init`.
+
 ## Constraints / Gotchas
 
 - App Sandbox is intentionally disabled to access Xcode preferences and bundled themes.
 - Menu content should stay simple (`Button`, `Menu`, `Divider`, `Text`) because `.menuBarExtraStyle(.menu)` maps to native menu items.
-- If `IDEAppearance` in Xcode is manually forced to Light/Dark, behavior may diverge from follow-system expectations.
+- If `IDEAppearance` in Xcode is manually pinned to Light/Dark, Xcode stops following the
+  system, so slot switching has no visible effect. The app preserves that setting rather
+  than resetting it.
 
-## Improvement Backlog (Build macOS apps review)
+## Improvement Backlog
 
-1. Cover edge cases where configured theme IDs are missing from disk (deleted/renamed files).
-2. Add explicit user-facing status item in menu after diagnostics/apply operations.
-3. Add optional debounce/rate-limit for rapid appearance flips to avoid redundant writes.
+1. Add optional debounce/rate-limit for rapid appearance flips to avoid redundant writes.
+2. Replace the hardcoded 0.1s delay in `AppearanceMonitor` with a polled confirmation.
+3. Cache the `xcode-select -p` lookup instead of spawning a process on every discovery.
+4. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
+5. Enable Swift 6 language mode (`ThemeService`/`AppearanceMonitor` are not `Sendable` yet).

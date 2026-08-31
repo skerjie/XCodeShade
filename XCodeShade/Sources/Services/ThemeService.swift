@@ -131,9 +131,12 @@ final class ThemeService: ThemeServicing {
 
     // MARK: - Read Active Themes
 
+    /// Returns the theme configured for the requested slot, or nil if it was never set.
+    ///
+    /// Deliberately does not fall back to `activeKey`: callers write this value back into
+    /// the slot, so a fallback would copy the light theme into the dark slot and vice versa.
     func readThemeID(isDark: Bool) -> String? {
-        let key = isDark ? Self.darkKey : Self.lightKey
-        return preferences.string(forKey: key) ?? preferences.string(forKey: Self.activeKey)
+        preferences.string(forKey: isDark ? Self.darkKey : Self.lightKey)
     }
 
     func diagnosticsSnapshot() -> XcodePreferencesDiagnostics {
@@ -151,10 +154,10 @@ final class ThemeService: ThemeServicing {
     func applyTheme(_ theme: XcodeTheme, isDark: Bool) {
         let key = isDark ? Self.darkKey : Self.lightKey
 
-        logger.debug("Apply theme \(theme.id, privacy: .public) to \(isDark ? "dark" : "light", privacy: .public) slot")
+        logger.debug("Apply theme \(theme.fileName, privacy: .public) to \(isDark ? "dark" : "light", privacy: .public) slot")
 
-        preferences.setString(theme.id, forKey: key)
-        preferences.setString(theme.id, forKey: Self.activeKey)
+        preferences.setString(theme.fileName, forKey: key)
+        preferences.setString(theme.fileName, forKey: Self.activeKey)
         _ = preferences.synchronize()
 
         reloadXcodeTheme()
@@ -162,26 +165,25 @@ final class ThemeService: ThemeServicing {
 
     // MARK: - Live Reload
 
-    /// Forces Xcode to re-read its theme by writing IDEAppearance = 0 (Follow System).
+    /// Forces Xcode to re-read its theme by briefly changing IDEAppearance.
     ///
-    /// Xcode observes IDEAppearance changes and immediately reloads the correct theme
-    /// for the current macOS appearance. If it was already 0, we briefly toggle to 1
-    /// first so cfprefsd sends a change notification.
+    /// Xcode observes IDEAppearance and reloads the theme for the current macOS
+    /// appearance whenever it changes. The original value is restored immediately, so a
+    /// user who pinned Xcode to Light (1) or Dark (2) keeps that choice.
     private func reloadXcodeTheme() {
         guard isXcodeRunning() else {
             logger.debug("Skip live reload because Xcode is not running")
             return
         }
 
-        let current = preferences.integer(forKey: Self.ideAppearanceKey) ?? -1
+        // Absent key means Xcode's default, Follow System.
+        let original = preferences.integer(forKey: Self.ideAppearanceKey) ?? 0
+        let nudge = original == 0 ? 1 : 0
 
-        if current == 0 {
-            preferences.setInteger(1, forKey: Self.ideAppearanceKey)
-            _ = preferences.synchronize()
-            logger.debug("Temporarily switched IDEAppearance to 1 to trigger change notification")
-        }
+        preferences.setInteger(nudge, forKey: Self.ideAppearanceKey)
+        _ = preferences.synchronize()
 
-        preferences.setInteger(0, forKey: Self.ideAppearanceKey)
+        preferences.setInteger(original, forKey: Self.ideAppearanceKey)
         _ = preferences.synchronize()
 
         DistributedNotificationCenter.default().postNotificationName(

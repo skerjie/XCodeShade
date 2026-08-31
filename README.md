@@ -13,6 +13,7 @@ It supports separate Light and Dark theme assignments and automatically reapplie
 - Diagnostics menu item for current Xcode preference keys
 - Reveal custom themes directory in Finder
 - Agent app (`LSUIElement = YES`), no Dock icon
+- Warns in the menu when a configured theme file is missing
 
 ## Requirements
 
@@ -49,3 +50,7 @@ XCodeShade/Sources/
 ├── Coordination/ThemeCoordinator.swift
 └── Views/ThemeMenuView.swift
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

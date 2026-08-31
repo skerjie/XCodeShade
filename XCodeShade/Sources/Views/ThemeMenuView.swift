@@ -7,6 +7,10 @@ struct ThemeMenuView: View {
     @ObservedObject var coordinator: ThemeCoordinator
 
     var body: some View {
+        if let statusMessage = coordinator.statusMessage {
+            Text(statusMessage).foregroundStyle(.secondary)
+            Divider()
+        }
         themePickerSection
         Divider()
         appearanceAssignSection
@@ -28,14 +32,14 @@ struct ThemeMenuView: View {
                 themeSubmenu(title: "Built-in", themes: builtIn) { theme in
                     coordinator.selectTheme(theme)
                 } isChecked: { theme in
-                    activeThemeID == theme.id
+                    activeThemeID == theme.fileName
                 }
             }
             if !custom.isEmpty {
                 themeSubmenu(title: "Custom", themes: custom) { theme in
                     coordinator.selectTheme(theme)
                 } isChecked: { theme in
-                    activeThemeID == theme.id
+                    activeThemeID == theme.fileName
                 }
             }
         }
@@ -48,13 +52,13 @@ struct ThemeMenuView: View {
         themeSubmenu(title: "Set for Light Mode ☀️", themes: coordinator.availableThemes) { theme in
             coordinator.setLightTheme(theme)
         } isChecked: { theme in
-            coordinator.lightThemeID == theme.id
+            coordinator.lightThemeID == theme.fileName
         }
 
         themeSubmenu(title: "Set for Dark Mode 🌙", themes: coordinator.availableThemes) { theme in
             coordinator.setDarkTheme(theme)
         } isChecked: { theme in
-            coordinator.darkThemeID == theme.id
+            coordinator.darkThemeID == theme.fileName
         }
     }
 
@@ -73,9 +77,9 @@ struct ThemeMenuView: View {
 
     // MARK: - Helpers
 
-    /// The currently-active theme for the current system appearance.
+    /// The theme configured for the current system appearance.
     private var activeThemeID: String? {
-        coordinator.appearanceMonitor.isDarkMode ? coordinator.darkThemeID : coordinator.lightThemeID
+        coordinator.isDarkMode ? coordinator.darkThemeID : coordinator.lightThemeID
     }
 
     private func themeSubmenu(
@@ -86,11 +90,10 @@ struct ThemeMenuView: View {
     ) -> some View {
         Menu(title) {
             ForEach(themes) { theme in
-                Button {
-                    action(theme)
-                } label: {
-                    Label(theme.displayName, systemImage: isChecked(theme) ? "checkmark" : "")
-                }
+                Toggle(
+                    theme.displayName,
+                    isOn: Binding(get: { isChecked(theme) }, set: { _ in action(theme) })
+                )
             }
         }
     }

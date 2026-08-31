@@ -18,10 +18,12 @@ final class ThemeCoordinator: ObservableObject {
     @Published private(set) var availableThemes: [XcodeTheme] = []
     @Published private(set) var lightThemeID: String?
     @Published private(set) var darkThemeID: String?
-
-    let appearanceMonitor: AppearanceMonitoring
+    @Published private(set) var isDarkMode: Bool
+    /// Non-nil when the last apply could not complete, e.g. the configured theme file is gone.
+    @Published private(set) var statusMessage: String?
 
     private let themeService: ThemeServicing
+    private let appearanceMonitor: AppearanceMonitoring
     private let logger: Logger
     private var cancellables = Set<AnyCancellable>()
 
@@ -34,31 +36,27 @@ final class ThemeCoordinator: ObservableObject {
     ) {
         self.themeService = themeService
         self.appearanceMonitor = appearanceMonitor
+        self.isDarkMode = appearanceMonitor.isDarkMode
         self.logger = logger
         refreshThemes()
         bindAppearanceChanges()
-        applyThemeForCurrentAppearanceIfNeeded()
     }
 
     // MARK: - Public Actions
 
     /// Apply a theme to the current system appearance slot (light or dark).
     func selectTheme(_ theme: XcodeTheme) {
-        let isDark = appearanceMonitor.isDarkMode
-        themeService.applyTheme(theme, isDark: isDark)
-        if isDark { darkThemeID = theme.id } else { lightThemeID = theme.id }
+        apply(theme, isDark: isDarkMode)
     }
 
     /// Set the theme used when Xcode is in light mode.
     func setLightTheme(_ theme: XcodeTheme) {
-        themeService.applyTheme(theme, isDark: false)
-        lightThemeID = theme.id
+        apply(theme, isDark: false)
     }
 
     /// Set the theme used when Xcode is in dark mode.
     func setDarkTheme(_ theme: XcodeTheme) {
-        themeService.applyTheme(theme, isDark: true)
-        darkThemeID = theme.id
+        apply(theme, isDark: true)
     }
 
     /// Re-scan theme directories for new or removed themes.
@@ -76,24 +74,38 @@ final class ThemeCoordinator: ObservableObject {
 
     // MARK: - Private
 
+    private func apply(_ theme: XcodeTheme, isDark: Bool) {
+        themeService.applyTheme(theme, isDark: isDark)
+        if isDark { darkThemeID = theme.fileName } else { lightThemeID = theme.fileName }
+        statusMessage = nil
+    }
+
     private func bindAppearanceChanges() {
         appearanceMonitor.isDarkModePublisher
             .removeDuplicates()
-            .sink { [weak self] _ in
+            // The publisher replays its current value on subscribe; `refreshThemes` in
+            // `init` already applied that state, so only react to real changes.
+            .dropFirst()
+            .sink { [weak self] isDark in
+                self?.isDarkMode = isDark
                 self?.applyThemeForCurrentAppearanceIfNeeded()
             }
             .store(in: &cancellables)
     }
 
     private func applyThemeForCurrentAppearanceIfNeeded() {
-        let themeID = appearanceMonitor.isDarkMode ? darkThemeID : lightThemeID
-        guard
-            let themeID,
-            let theme = availableThemes.first(where: { $0.id == themeID })
-        else {
+        guard let themeID = isDarkMode ? darkThemeID : lightThemeID else {
+            statusMessage = nil
             return
         }
 
-        themeService.applyTheme(theme, isDark: appearanceMonitor.isDarkMode)
+        guard let theme = availableThemes.first(where: { $0.fileName == themeID }) else {
+            logger.error("Configured theme \(themeID, privacy: .public) is missing on disk")
+            statusMessage = "Theme “\(themeID)” is missing on disk"
+            return
+        }
+
+        statusMessage = nil
+        themeService.applyTheme(theme, isDark: isDarkMode)
     }
 }
