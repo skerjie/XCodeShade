@@ -1,0 +1,262 @@
+import AppKit
+import Foundation
+import os
+
+struct XcodePreferencesDiagnostics {
+    let lightThemeID: String?
+    let darkThemeID: String?
+    let activeThemeID: String?
+    let ideAppearance: Int?
+
+    var formatted: String {
+        [
+            "XCFontAndColorCurrentTheme=\(lightThemeID ?? "nil")",
+            "XCFontAndColorCurrentDarkTheme=\(darkThemeID ?? "nil")",
+            "DVTFontAndColorCurrentTheme=\(activeThemeID ?? "nil")",
+            "IDEAppearance=\(ideAppearance.map(String.init) ?? "nil")"
+        ].joined(separator: ", ")
+    }
+}
+
+protocol ThemeServicing {
+    func discoverThemes() -> [XcodeTheme]
+    func readThemeID(isDark: Bool) -> String?
+    func applyTheme(_ theme: XcodeTheme, isDark: Bool)
+    func diagnosticsSnapshot() -> XcodePreferencesDiagnostics
+}
+
+protocol XcodePreferencesStoring {
+    func string(forKey key: String) -> String?
+    func integer(forKey key: String) -> Int?
+    func setString(_ value: String, forKey key: String)
+    func setInteger(_ value: Int, forKey key: String)
+    @discardableResult
+    func synchronize() -> Bool
+}
+
+final class CFPreferencesStore: XcodePreferencesStoring {
+
+    private let domain: String
+
+    init(domain: String) {
+        self.domain = domain
+    }
+
+    func string(forKey key: String) -> String? {
+        guard let value = CFPreferencesCopyAppValue(key as CFString, domain as CFString) else {
+            return nil
+        }
+        return value as? String
+    }
+
+    func integer(forKey key: String) -> Int? {
+        guard let value = CFPreferencesCopyAppValue(key as CFString, domain as CFString) else {
+            return nil
+        }
+
+        if let number = value as? NSNumber {
+            return number.intValue
+        }
+
+        if let string = value as? String, let parsed = Int(string) {
+            return parsed
+        }
+
+        return nil
+    }
+
+    func setString(_ value: String, forKey key: String) {
+        CFPreferencesSetAppValue(key as CFString, value as CFPropertyList, domain as CFString)
+    }
+
+    func setInteger(_ value: Int, forKey key: String) {
+        CFPreferencesSetAppValue(key as CFString, NSNumber(value: value), domain as CFString)
+    }
+
+    @discardableResult
+    func synchronize() -> Bool {
+        CFPreferencesAppSynchronize(domain as CFString)
+    }
+}
+
+/// Discovers Xcode theme files on disk, reads active themes,
+/// and writes theme selections into Xcode's preferences domain.
+final class ThemeService: ThemeServicing {
+
+    // MARK: - Constants
+
+    private static let xcodeDomain = "com.apple.dt.Xcode"
+    /// Key used by Xcode 14+ for the light-mode theme.
+    private static let lightKey = "XCFontAndColorCurrentTheme"
+    /// Key used by Xcode 14+ for the dark-mode theme.
+    private static let darkKey = "XCFontAndColorCurrentDarkTheme"
+    /// Key used by Xcode to track the currently-applied editor theme.
+    private static let activeKey = "DVTFontAndColorCurrentTheme"
+    private static let ideAppearanceKey = "IDEAppearance"
+    private static let themeExtensions: Set<String> = ["xccolortheme", "dvtcolortheme"]
+
+    // MARK: - Dependencies
+
+    private let preferences: XcodePreferencesStoring
+    private let isXcodeRunning: () -> Bool
+    private let logger: Logger
+
+    init(
+        preferences: XcodePreferencesStoring = CFPreferencesStore(domain: ThemeService.xcodeDomain),
+        isXcodeRunning: @escaping () -> Bool = ThemeService.defaultIsXcodeRunning,
+        logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeService")
+    ) {
+        self.preferences = preferences
+        self.isXcodeRunning = isXcodeRunning
+        self.logger = logger
+    }
+
+    // MARK: - Theme Discovery
+
+    /// Returns all available themes sorted: built-in first, then user-defined, alphabetically.
+    func discoverThemes() -> [XcodeTheme] {
+        var themes: [XcodeTheme] = []
+
+        for directory in Self.systemThemeDirectories() {
+            themes.append(contentsOf: scanDirectory(directory, isBuiltIn: true))
+        }
+        themes.append(contentsOf: scanDirectory(Self.userThemeDirectory(), isBuiltIn: false))
+
+        themes.sort { lhs, rhs in
+            if lhs.isBuiltIn != rhs.isBuiltIn { return lhs.isBuiltIn }
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        }
+        return themes
+    }
+
+    // MARK: - Read Active Themes
+
+    func readThemeID(isDark: Bool) -> String? {
+        let key = isDark ? Self.darkKey : Self.lightKey
+        return preferences.string(forKey: key) ?? preferences.string(forKey: Self.activeKey)
+    }
+
+    func diagnosticsSnapshot() -> XcodePreferencesDiagnostics {
+        XcodePreferencesDiagnostics(
+            lightThemeID: preferences.string(forKey: Self.lightKey),
+            darkThemeID: preferences.string(forKey: Self.darkKey),
+            activeThemeID: preferences.string(forKey: Self.activeKey),
+            ideAppearance: preferences.integer(forKey: Self.ideAppearanceKey)
+        )
+    }
+
+    // MARK: - Apply Theme
+
+    /// Writes the theme into the light or dark slot and forces Xcode to reload it live.
+    func applyTheme(_ theme: XcodeTheme, isDark: Bool) {
+        let key = isDark ? Self.darkKey : Self.lightKey
+
+        logger.debug("Apply theme \(theme.id, privacy: .public) to \(isDark ? "dark" : "light", privacy: .public) slot")
+
+        preferences.setString(theme.id, forKey: key)
+        preferences.setString(theme.id, forKey: Self.activeKey)
+        _ = preferences.synchronize()
+
+        reloadXcodeTheme()
+    }
+
+    // MARK: - Live Reload
+
+    /// Forces Xcode to re-read its theme by writing IDEAppearance = 0 (Follow System).
+    ///
+    /// Xcode observes IDEAppearance changes and immediately reloads the correct theme
+    /// for the current macOS appearance. If it was already 0, we briefly toggle to 1
+    /// first so cfprefsd sends a change notification.
+    private func reloadXcodeTheme() {
+        guard isXcodeRunning() else {
+            logger.debug("Skip live reload because Xcode is not running")
+            return
+        }
+
+        let current = preferences.integer(forKey: Self.ideAppearanceKey) ?? -1
+
+        if current == 0 {
+            preferences.setInteger(1, forKey: Self.ideAppearanceKey)
+            _ = preferences.synchronize()
+            logger.debug("Temporarily switched IDEAppearance to 1 to trigger change notification")
+        }
+
+        preferences.setInteger(0, forKey: Self.ideAppearanceKey)
+        _ = preferences.synchronize()
+
+        DistributedNotificationCenter.default().postNotificationName(
+            .init("com.apple.dt.Xcode.PreferencesDidChange"),
+            object: Self.xcodeDomain,
+            userInfo: nil,
+            deliverImmediately: true
+        )
+
+        logger.notice("Reloaded Xcode theme. \(self.diagnosticsSnapshot().formatted, privacy: .public)")
+    }
+
+    // MARK: - Path Helpers
+
+    private static func systemThemeDirectories() -> [URL] {
+        var directories: [URL] = []
+
+        if let developerDir = runShell("/usr/bin/xcode-select", arguments: ["-p"]) {
+            let contentsDir = URL(fileURLWithPath: developerDir).deletingLastPathComponent()
+            let themeDir = contentsDir
+                .appendingPathComponent("SharedFrameworks/DVTUserInterfaceKit.framework")
+                .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
+            directories.append(themeDir)
+        }
+
+        let fallbackApps = ["/Applications/Xcode.app", "/Applications/Xcode-beta.app"]
+        for appPath in fallbackApps {
+            let dir = URL(fileURLWithPath: appPath)
+                .appendingPathComponent("Contents/SharedFrameworks/DVTUserInterfaceKit.framework")
+                .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
+            if !directories.contains(dir) { directories.append(dir) }
+        }
+        return directories
+    }
+
+    private static func userThemeDirectory() -> URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Developer/Xcode/UserData/FontAndColorThemes")
+    }
+
+    private func scanDirectory(_ directory: URL, isBuiltIn: Bool) -> [XcodeTheme] {
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+
+        return contents.compactMap { url in
+            guard Self.themeExtensions.contains(url.pathExtension.lowercased()) else { return nil }
+            return XcodeTheme(fileURL: url, isBuiltIn: isBuiltIn)
+        }
+    }
+
+    // MARK: - Defaults
+
+    private static func defaultIsXcodeRunning() -> Bool {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").first?.isTerminated == false
+    }
+
+    // MARK: - Shell Helper
+
+    @discardableResult
+    static func runShell(_ path: String, arguments: [String]) -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+
+        guard (try? process.run()) != nil else { return nil }
+        process.waitUntilExit()
+
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
