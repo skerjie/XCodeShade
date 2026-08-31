@@ -79,6 +79,43 @@ struct ThemeCoordinatorTests {
     }
 }
 
+@MainActor
+struct AppearanceMonitorTests {
+
+    @Test func waitsForGlobalDefaultsToCatchUpWithTheNotification() async throws {
+        // The system flipped to dark, but the global domain still reports light twice.
+        var readings = 0
+        let monitor = AppearanceMonitor(readSystemIsDark: {
+            readings += 1
+            return readings >= 3
+        })
+
+        #expect(monitor.isDarkMode == false)
+
+        monitor.syncAppearance()
+        try await Task.sleep(for: .milliseconds(400))
+
+        #expect(monitor.isDarkMode == true)
+    }
+
+    @Test func stopsPollingWhenTheAppearanceDidNotChange() async throws {
+        var readings = 0
+        let monitor = AppearanceMonitor(readSystemIsDark: {
+            readings += 1
+            return false
+        })
+
+        monitor.syncAppearance()
+        try await Task.sleep(for: .milliseconds(1600))
+        let settled = readings
+
+        try await Task.sleep(for: .milliseconds(300))
+
+        #expect(monitor.isDarkMode == false)
+        #expect(readings == settled)
+    }
+}
+
 struct XcodeThemeTests {
 
     @Test func userCopyOfBuiltInThemeKeepsDistinctIdentity() {

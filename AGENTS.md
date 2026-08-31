@@ -88,7 +88,8 @@ Root causes found in code:
 Fix implemented:
 
 - Added Combine subscription in `ThemeCoordinator` to reapply current slot on system appearance updates.
-- Switched appearance detection to global defaults (`AppleInterfaceStyle`) with short delay after distributed notification.
+- Switched appearance detection to global defaults (`AppleInterfaceStyle`), read through
+  `CFPreferences` and polled until the value actually changes after the notification.
 - On apply, now writes both slot key (`XC...`) and active key (`DVT...`) for deterministic runtime update.
 - Preferences writes migrated from shell `defaults` to `CFPreferences` API.
 - Added diagnostics menu action (`Print Diagnostics to Console`).
@@ -108,7 +109,10 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
    Xcode to Light or Dark keeps that choice.
 4. Swatches are rendered once per `refreshThemes()` and cached by `XcodeTheme.id`.
    Rendering them while building the menu would reparse every theme file on each open.
-5. The appearance subscription uses `.dropFirst()`; the replayed current value would
+5. `AppearanceMonitor` must read the global domain through `CFPreferences` after
+   `CFPreferencesAppSynchronize`. `UserDefaults` can serve a cached value, which would
+   make the poll below spin against a stale reading and never see the change.
+6. The appearance subscription uses `.dropFirst()`; the replayed current value would
    otherwise duplicate the apply that `refreshThemes()` already performed in `init`.
 
 ## Signing
@@ -134,7 +138,6 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 
 1. Ship updates with Sparkle; there is no update channel yet.
 2. Add optional debounce/rate-limit for rapid appearance flips to avoid redundant writes.
-3. Replace the hardcoded 0.1s delay in `AppearanceMonitor` with a polled confirmation.
-4. Cache the `xcode-select -p` lookup instead of spawning a process on every discovery.
-5. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
-6. Enable Swift 6 language mode (`ThemeService`/`AppearanceMonitor` are not `Sendable` yet).
+3. Cache the `xcode-select -p` lookup instead of spawning a process on every discovery.
+4. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
+5. Enable Swift 6 language mode (`ThemeService`/`AppearanceMonitor` are not `Sendable` yet).
