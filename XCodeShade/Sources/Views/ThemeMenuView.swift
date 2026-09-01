@@ -7,6 +7,10 @@ struct ThemeMenuView: View {
     @ObservedObject var coordinator: ThemeCoordinator
 
     var body: some View {
+        if let update = coordinator.availableUpdate {
+            Button("Update available — \(update.version)") { NSWorkspace.shared.open(update.url) }
+            Divider()
+        }
         if let statusMessage = coordinator.statusMessage {
             Text(statusMessage).foregroundStyle(.secondary)
             Divider()

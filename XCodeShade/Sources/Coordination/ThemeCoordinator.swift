@@ -26,9 +26,14 @@ final class ThemeCoordinator: ObservableObject {
     /// Non-nil when the last apply could not complete, e.g. the configured theme file is gone.
     @Published private(set) var statusMessage: String?
     @Published private(set) var launchesAtLogin: Bool = SMAppService.mainApp.status == .enabled
+    /// Non-nil once a newer release is found on GitHub.
+    @Published private(set) var availableUpdate: AvailableUpdate?
+
+    private static let updateCheckInterval: TimeInterval = 24 * 60 * 60
 
     private let themeService: ThemeServicing
     private let appearanceMonitor: AppearanceMonitoring
+    private let updateChecker: UpdateChecker
     private let logger: Logger
     private var cancellables = Set<AnyCancellable>()
 
@@ -37,14 +42,17 @@ final class ThemeCoordinator: ObservableObject {
     init(
         themeService: ThemeServicing = ThemeService(),
         appearanceMonitor: AppearanceMonitoring = AppearanceMonitor(),
+        updateChecker: UpdateChecker = UpdateChecker(),
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeCoordinator")
     ) {
         self.themeService = themeService
         self.appearanceMonitor = appearanceMonitor
+        self.updateChecker = updateChecker
         self.isDarkMode = appearanceMonitor.isDarkMode
         self.logger = logger
         refreshThemes()
         bindAppearanceChanges()
+        scheduleUpdateChecks()
     }
 
     // MARK: - Public Actions
@@ -106,6 +114,21 @@ final class ThemeCoordinator: ObservableObject {
         themeService.applyTheme(theme, isDark: isDark)
         if isDark { darkThemeID = theme.fileName } else { lightThemeID = theme.fileName }
         statusMessage = nil
+    }
+
+    /// The app is a login item that runs for weeks, so a launch-only check would in
+    /// practice never run again.
+    private func scheduleUpdateChecks() {
+        checkForUpdates()
+
+        Timer.publish(every: Self.updateCheckInterval, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in self?.checkForUpdates() }
+            .store(in: &cancellables)
+    }
+
+    private func checkForUpdates() {
+        Task { availableUpdate = await updateChecker.latestUpdate() }
     }
 
     private func bindAppearanceChanges() {

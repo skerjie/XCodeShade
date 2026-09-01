@@ -7,10 +7,26 @@ import Testing
 @MainActor
 struct ThemeCoordinatorTests {
 
+    /// The real checker would hit GitHub; every coordinator test builds an offline one.
+    private func makeCoordinator(
+        _ service: ThemeServicing,
+        _ appearance: AppearanceMonitoring,
+        updateChecker: UpdateChecker = UpdateChecker(
+            currentVersion: "1.0.0",
+            fetch: { throw URLError(.notConnectedToInternet) }
+        )
+    ) -> ThemeCoordinator {
+        ThemeCoordinator(
+            themeService: service,
+            appearanceMonitor: appearance,
+            updateChecker: updateChecker
+        )
+    }
+
     @Test func selectTheme_appliesToCurrentAppearanceSlot() {
         let service = MockThemeService()
         let appearance = MockAppearanceMonitor(isDarkMode: true)
-        let coordinator = ThemeCoordinator(themeService: service, appearanceMonitor: appearance)
+        let coordinator = makeCoordinator(service, appearance)
         service.appliedThemes.removeAll()
 
         let theme = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dark.xccolortheme"), isBuiltIn: false)
@@ -31,7 +47,7 @@ struct ThemeCoordinatorTests {
             darkThemeID: dark.fileName
         )
         let appearance = MockAppearanceMonitor(isDarkMode: false)
-        let coordinator = ThemeCoordinator(themeService: service, appearanceMonitor: appearance)
+        let coordinator = makeCoordinator(service, appearance)
         service.appliedThemes.removeAll()
 
         appearance.setDarkMode(true)
@@ -47,7 +63,7 @@ struct ThemeCoordinatorTests {
         let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
         let service = MockThemeService(availableThemes: [light], lightThemeID: light.fileName)
 
-        _ = ThemeCoordinator(themeService: service, appearanceMonitor: MockAppearanceMonitor(isDarkMode: false))
+        _ = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: false))
 
         #expect(service.appliedThemes.count == 1)
     }
@@ -57,10 +73,7 @@ struct ThemeCoordinatorTests {
         // Light configured, dark never set, system is in dark mode.
         let service = MockThemeService(availableThemes: [light], lightThemeID: light.fileName)
 
-        let coordinator = ThemeCoordinator(
-            themeService: service,
-            appearanceMonitor: MockAppearanceMonitor(isDarkMode: true)
-        )
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: true))
 
         #expect(service.appliedThemes.isEmpty)
         #expect(coordinator.darkThemeID == nil)
@@ -69,13 +82,64 @@ struct ThemeCoordinatorTests {
     @Test func missingThemeFile_reportsStatusInsteadOfSilence() {
         let service = MockThemeService(availableThemes: [], lightThemeID: "Deleted.xccolortheme")
 
-        let coordinator = ThemeCoordinator(
-            themeService: service,
-            appearanceMonitor: MockAppearanceMonitor(isDarkMode: false)
-        )
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: false))
 
         #expect(service.appliedThemes.isEmpty)
         #expect(coordinator.statusMessage != nil)
+    }
+}
+
+struct UpdateCheckerTests {
+
+    private func releaseJSON(tag: String) -> Data {
+        Data(#"{"tag_name":"\#(tag)","html_url":"https://github.com/skerjie/XCodeShade/releases/tag/\#(tag)"}"#.utf8)
+    }
+
+    @Test func comparesVersionsNumericallyNotAsText() {
+        #expect(UpdateChecker.isNewer("v1.10.0", than: "1.9.0"))
+        #expect(UpdateChecker.isNewer("2.0", than: "1.9.9"))
+        #expect(UpdateChecker.isNewer("1.0.1", than: "1.0"))
+        #expect(UpdateChecker.isNewer("1.2.0-beta", than: "1.1.0"))
+        #expect(UpdateChecker.isNewer("1.0.0", than: "1.0.0") == false)
+        #expect(UpdateChecker.isNewer("v1.0", than: "1.0.0") == false)
+        // A pre-release of the version already installed is not an upgrade.
+        #expect(UpdateChecker.isNewer("1.0.0-beta", than: "1.0.0") == false)
+        #expect(UpdateChecker.isNewer("0.9", than: "1.0") == false)
+    }
+
+    @Test func reportsNewerRelease() async {
+        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { self.releaseJSON(tag: "v1.1.0") })
+
+        let update = await checker.latestUpdate()
+
+        #expect(update?.version == "v1.1.0")
+        #expect(update?.url.absoluteString == "https://github.com/skerjie/XCodeShade/releases/tag/v1.1.0")
+    }
+
+    @Test func staysSilentWhenAlreadyOnTheLatestVersion() async {
+        let checker = UpdateChecker(currentVersion: "1.1.0", fetch: { self.releaseJSON(tag: "v1.1.0") })
+
+        #expect(await checker.latestUpdate() == nil)
+    }
+
+    @Test func staysSilentWhenTheRequestFails() async {
+        // A private repository answers 404, which must look exactly like "no update".
+        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { throw URLError(.badServerResponse) })
+
+        #expect(await checker.latestUpdate() == nil)
+    }
+
+    @Test func rejectsAReleaseUrlPointingOffGitHub() async {
+        let payload = Data(#"{"tag_name":"v9.9.9","html_url":"https://example.com/malicious"}"#.utf8)
+        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { payload })
+
+        #expect(await checker.latestUpdate() == nil)
+    }
+
+    @Test func staysSilentOnUnexpectedPayload() async {
+        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { Data("not json".utf8) })
+
+        #expect(await checker.latestUpdate() == nil)
     }
 }
 

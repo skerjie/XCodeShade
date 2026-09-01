@@ -13,6 +13,7 @@ It supports separate Light and Dark theme assignments and automatically reapplie
 - Diagnostics menu item for current Xcode preference keys
 - Reveal custom themes directory in Finder
 - Launch at Login toggle (`SMAppService`)
+- Tells you when a newer release is out
 - Agent app (`LSUIElement = YES`), no Dock icon
 - Warns in the menu when a configured theme file is missing
 
@@ -29,6 +30,12 @@ tuist generate
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' build
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' -derivedDataPath Derived/Test test
 ```
+
+## Update Check
+
+On launch and once a day the app asks the GitHub Releases API whether a newer version
+exists, and shows a menu entry linking to it if so. No other data leaves the machine, and
+any failure is silent. There is no auto-install — `brew upgrade` is the intended path.
 
 ## Release
 

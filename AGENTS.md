@@ -36,7 +36,8 @@ XCodeShade/Sources/
 │   └── ThemePalette.swift       # Parses .xccolortheme colors, draws the menu swatch
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
-│   └── AppearanceMonitor.swift  # System appearance observer (DistributedNotificationCenter)
+│   ├── AppearanceMonitor.swift  # System appearance observer (DistributedNotificationCenter)
+│   └── UpdateChecker.swift      # GitHub Releases lookup for a newer version
 ├── Coordination/
 │   └── ThemeCoordinator.swift   # @MainActor state owner + appearance/theme synchronization
 └── Views/
@@ -114,6 +115,18 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
    make the poll below spin against a stale reading and never see the change.
 6. The appearance subscription uses `.dropFirst()`; the replayed current value would
    otherwise duplicate the apply that `refreshThemes()` already performed in `init`.
+
+## Update Check
+
+- `UpdateChecker` reads `https://api.github.com/repos/skerjie/XCodeShade/releases/latest`
+  on launch and every 24h, and compares `tag_name` against `CFBundleShortVersionString`.
+- Every failure is silent: no network, rate limiting, a private repository (404) and
+  "no releases yet" must all look identical to "no update".
+- Versions are compared component-wise as integers. String comparison would rank 1.9
+  above 1.10.
+- The release URL is used with `NSWorkspace.open`, so its host is checked before use.
+- There is no Sparkle and no auto-install: Homebrew Cask is the intended update path,
+  and this check only covers people who downloaded the zip directly.
 
 ## Signing
 
