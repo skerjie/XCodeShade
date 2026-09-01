@@ -73,3 +73,6 @@ Tuist/.build
 
 ### Local tool state ###
 .claude/settings.local.json
+
+### Local planning docs (carry pricing and revenue figures) ###
+planning/
