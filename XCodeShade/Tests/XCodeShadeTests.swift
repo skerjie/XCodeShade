@@ -14,12 +14,14 @@ struct ThemeCoordinatorTests {
         updateChecker: UpdateChecker = UpdateChecker(
             currentVersion: "1.0.0",
             fetch: { throw URLError(.notConnectedToInternet) }
-        )
+        ),
+        pasteboard: NSPasteboard = .general
     ) -> ThemeCoordinator {
         ThemeCoordinator(
             themeService: service,
             appearanceMonitor: appearance,
-            updateChecker: updateChecker
+            updateChecker: updateChecker,
+            pasteboard: pasteboard
         )
     }
 
@@ -77,6 +79,61 @@ struct ThemeCoordinatorTests {
 
         #expect(service.appliedThemes.isEmpty)
         #expect(coordinator.darkThemeID == nil)
+    }
+
+    @Test func activeThemeName_followsTheCurrentAppearance() {
+        let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Solarized Light.xccolortheme"), isBuiltIn: false)
+        let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dusk.xccolortheme"), isBuiltIn: true)
+        let service = MockThemeService(
+            availableThemes: [light, dark],
+            lightThemeID: light.fileName,
+            darkThemeID: dark.fileName
+        )
+        let appearance = MockAppearanceMonitor(isDarkMode: false)
+        let coordinator = makeCoordinator(service, appearance)
+
+        #expect(coordinator.activeThemeName == "Solarized Light")
+
+        appearance.setDarkMode(true)
+
+        #expect(coordinator.activeThemeName == "Dusk")
+    }
+
+    @Test func activeThemeName_isNilWhenTheSlotIsEmpty() {
+        let coordinator = makeCoordinator(MockThemeService(), MockAppearanceMonitor(isDarkMode: false))
+
+        #expect(coordinator.activeThemeName == nil)
+    }
+
+    @Test func activeThemeName_namesAThemeThatVanishedFromDisk() {
+        let service = MockThemeService(availableThemes: [], lightThemeID: "Deleted.xccolortheme")
+
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: false))
+
+        #expect(coordinator.activeThemeName == "Deleted.xccolortheme")
+    }
+
+    @Test func copyDiagnostics_putsThePreferenceValuesOnThePasteboard() throws {
+        let service = MockThemeService()
+        service.diagnostics = XcodePreferencesDiagnostics(
+            lightThemeID: "Light.xccolortheme",
+            darkThemeID: "Dusk.xccolortheme",
+            activeThemeID: "Dusk.xccolortheme",
+            ideAppearance: 0
+        )
+        // A private pasteboard, so the test never touches the user's clipboard.
+        let pasteboard = NSPasteboard(name: .init("XCodeShadeTests-\(UUID().uuidString)"))
+        pasteboard.clearContents()
+        pasteboard.setString("stale", forType: .string)
+
+        let coordinator = makeCoordinator(
+            service,
+            MockAppearanceMonitor(isDarkMode: false),
+            pasteboard: pasteboard
+        )
+        coordinator.copyDiagnostics()
+
+        #expect(pasteboard.string(forType: .string) == service.diagnostics.formatted)
     }
 
     @Test func missingThemeFile_reportsStatusInsteadOfSilence() {
@@ -254,6 +311,23 @@ struct ThemePaletteTests {
         let url = URL(fileURLWithPath: "/tmp/does-not-exist-\(UUID().uuidString).xccolortheme")
 
         #expect(ThemePalette(contentsOf: url) == nil)
+    }
+}
+
+struct XcodePreferencesDiagnosticsTests {
+
+    @Test func formatsEveryKeyIncludingMissingOnes() {
+        let diagnostics = XcodePreferencesDiagnostics(
+            lightThemeID: "Light.xccolortheme",
+            darkThemeID: nil,
+            activeThemeID: "Light.xccolortheme",
+            ideAppearance: 2
+        )
+
+        #expect(diagnostics.formatted == "XCFontAndColorCurrentTheme=Light.xccolortheme, "
+            + "XCFontAndColorCurrentDarkTheme=nil, "
+            + "DVTFontAndColorCurrentTheme=Light.xccolortheme, "
+            + "IDEAppearance=2")
     }
 }
 

@@ -10,7 +10,8 @@ It supports separate Light and Dark theme assignments and automatically reapplie
 - One-click apply for current appearance slot
 - Explicit assignment for Light and Dark slots
 - Auto-reapply on `AppleInterfaceThemeChangedNotification`
-- Diagnostics menu item for current Xcode preference keys
+- Menu header naming the active theme and appearance
+- Copies the current Xcode preference keys for bug reports
 - Reveal custom themes directory in Finder
 - Launch at Login toggle (`SMAppService`)
 - Tells you when a newer release is out

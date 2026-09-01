@@ -11,15 +11,27 @@ struct ThemeMenuView: View {
             Button("Update available — \(update.version)") { NSWorkspace.shared.open(update.url) }
             Divider()
         }
-        if let statusMessage = coordinator.statusMessage {
-            Text(statusMessage).foregroundStyle(.secondary)
-            Divider()
-        }
+        currentStateSection
+        Divider()
         themePickerSection
         Divider()
         appearanceAssignSection
         Divider()
         actionsSection
+    }
+
+    // MARK: - Current State
+
+    /// Names what is active right now, so the menu answers that without opening a submenu.
+    @ViewBuilder
+    private var currentStateSection: some View {
+        let appearance = coordinator.isDarkMode ? "Dark Mode" : "Light Mode"
+        Text("\(coordinator.activeThemeName ?? "No theme") · \(appearance)")
+            .foregroundStyle(.secondary)
+
+        if let statusMessage = coordinator.statusMessage {
+            Text(statusMessage).foregroundStyle(.secondary)
+        }
     }
 
     // MARK: - Theme Picker (apply to current appearance slot)
@@ -51,18 +63,19 @@ struct ThemeMenuView: View {
 
     // MARK: - Appearance Assignment
 
-    @ViewBuilder
     private var appearanceAssignSection: some View {
-        themeSubmenu(title: "Set for Light Mode ☀️", themes: coordinator.availableThemes) { theme in
-            coordinator.setLightTheme(theme)
-        } isChecked: { theme in
-            coordinator.lightThemeID == theme.fileName
-        }
+        Menu("Assign to Appearance") {
+            themeSubmenu(title: "Light", themes: coordinator.availableThemes) { theme in
+                coordinator.setLightTheme(theme)
+            } isChecked: { theme in
+                coordinator.lightThemeID == theme.fileName
+            }
 
-        themeSubmenu(title: "Set for Dark Mode 🌙", themes: coordinator.availableThemes) { theme in
-            coordinator.setDarkTheme(theme)
-        } isChecked: { theme in
-            coordinator.darkThemeID == theme.fileName
+            themeSubmenu(title: "Dark", themes: coordinator.availableThemes) { theme in
+                coordinator.setDarkTheme(theme)
+            } isChecked: { theme in
+                coordinator.darkThemeID == theme.fileName
+            }
         }
     }
 
@@ -71,7 +84,7 @@ struct ThemeMenuView: View {
     private var actionsSection: some View {
         Group {
             Button("Refresh Themes") { coordinator.refreshThemes() }
-            Button("Print Diagnostics to Console") { coordinator.printDiagnostics() }
+            Button("Copy Diagnostics") { coordinator.copyDiagnostics() }
             Button("Reveal User Themes in Finder") { revealUserThemesFolder() }
             Toggle(
                 "Launch at Login",

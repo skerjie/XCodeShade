@@ -93,7 +93,7 @@ Fix implemented:
   `CFPreferences` and polled until the value actually changes after the notification.
 - On apply, now writes both slot key (`XC...`) and active key (`DVT...`) for deterministic runtime update.
 - Preferences writes migrated from shell `defaults` to `CFPreferences` API.
-- Added diagnostics menu action (`Print Diagnostics to Console`).
+- Added diagnostics menu action (`Copy Diagnostics`, onto the pasteboard).
 
 ## Slot integrity rules
 

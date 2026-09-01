@@ -34,6 +34,7 @@ final class ThemeCoordinator: ObservableObject {
     private let themeService: ThemeServicing
     private let appearanceMonitor: AppearanceMonitoring
     private let updateChecker: UpdateChecker
+    private let pasteboard: NSPasteboard
     private let logger: Logger
     private var cancellables = Set<AnyCancellable>()
 
@@ -43,16 +44,27 @@ final class ThemeCoordinator: ObservableObject {
         themeService: ThemeServicing = ThemeService(),
         appearanceMonitor: AppearanceMonitoring = AppearanceMonitor(),
         updateChecker: UpdateChecker = UpdateChecker(),
+        pasteboard: NSPasteboard = .general,
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeCoordinator")
     ) {
         self.themeService = themeService
         self.appearanceMonitor = appearanceMonitor
         self.updateChecker = updateChecker
+        self.pasteboard = pasteboard
         self.isDarkMode = appearanceMonitor.isDarkMode
         self.logger = logger
         refreshThemes()
         bindAppearanceChanges()
         scheduleUpdateChecks()
+    }
+
+    /// Display name of the theme assigned to the current appearance.
+    ///
+    /// Falls back to the raw file name when the configured theme is gone from disk, so the
+    /// menu names what is missing instead of going blank.
+    var activeThemeName: String? {
+        guard let fileName = isDarkMode ? darkThemeID : lightThemeID else { return nil }
+        return availableThemes.first(where: { $0.fileName == fileName })?.displayName ?? fileName
     }
 
     // MARK: - Public Actions
@@ -103,9 +115,14 @@ final class ThemeCoordinator: ObservableObject {
         applyThemeForCurrentAppearanceIfNeeded()
     }
 
-    func printDiagnostics() {
+    /// Puts the current Xcode preference values on the pasteboard so they can be pasted
+    /// into a bug report. The console copy stays for local debugging.
+    func copyDiagnostics() {
         let diagnostics = themeService.diagnosticsSnapshot()
         logger.notice("Diagnostics: \(diagnostics.formatted, privacy: .public)")
+
+        pasteboard.clearContents()
+        pasteboard.setString(diagnostics.formatted, forType: .string)
     }
 
     // MARK: - Private
