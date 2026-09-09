@@ -54,9 +54,11 @@ scripts/
 ## Runtime Model
 
 - `ThemeService` discovers themes from:
-  - Xcode built-in directories (`xcode-select -p` + app fallbacks). The `xcode-select`
-    result is cached for 60s, so repeated discovery does not respawn the process; the TTL
-    is what lets `xcode-select -s` be picked up without restarting the app.
+  - Xcode built-in directories: the active Xcode from `xcode-select -p`, then every Xcode
+    LaunchServices knows about (`NSWorkspace.urlsForApplications`), so Xcodes.app installs
+    outside `/Applications` are covered. The `xcode-select` result is cached for 60s, so
+    repeated discovery does not respawn the process; the TTL is what lets `xcode-select -s`
+    be picked up without restarting the app.
   - user themes (`~/Library/Developer/Xcode/UserData/FontAndColorThemes`)
 - Theme identifiers are file names with extension, e.g. `Default (Dark).xccolortheme`.
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
@@ -117,7 +119,11 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
    make the poll below spin against a stale reading and never see the change.
 6. The appearance subscriptions use `.dropFirst()`; the replayed current value would
    otherwise duplicate the apply that `refreshThemes()` already performed in `init`.
-7. There are two of those subscriptions on purpose. `isDarkMode` follows the system
+7. Built-in themes are deduplicated by file name across Xcode installs, active Xcode
+   first. Every Xcode ships `Default (Dark).xccolortheme`, so without this two installs
+   produce two rows with the same `XcodeTheme.id` and break the menu's `ForEach`. User
+   themes are deliberately not deduplicated against built-ins; see rule 2.
+8. There are two of those subscriptions on purpose. `isDarkMode` follows the system
    immediately so the menu never lies, while the preference write is debounced: flipping
    the system appearance back and forth would otherwise rewrite Xcode's preferences once
    per flip. Do not fold them back together.
@@ -156,6 +162,5 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 ## Improvement Backlog
 
 1. Ship updates with Sparkle; there is no update channel yet.
-2. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
-3. Enable Swift 6 language mode. `ThemeService` now also carries mutable cache state, so
+2. Enable Swift 6 language mode. `ThemeService` now also carries mutable cache state, so
    it needs an isolation decision, not just a `Sendable` conformance.

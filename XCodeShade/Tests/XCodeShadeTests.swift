@@ -382,6 +382,34 @@ struct XcodePreferencesDiagnosticsTests {
 
 struct ThemeServiceTests {
 
+    /// A service that only sees the fake Xcodes below: no `xcode-select`, no real install.
+    private func makeDiscoveryService(root: URL, xcodes: [String]) -> ThemeService {
+        ThemeService(
+            preferences: MockPreferencesStore(),
+            isXcodeRunning: { false },
+            readDeveloperDirectory: { nil },
+            installedXcodes: { xcodes.map { root.appendingPathComponent($0) } }
+        )
+    }
+
+    private func makeTemporaryDirectory() throws -> URL {
+        let url = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("XCodeShadeTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func makeFakeXcode(at app: URL, themes: [String]) throws {
+        let directory = app
+            .appendingPathComponent("Contents/SharedFrameworks/DVTUserInterfaceKit.framework")
+            .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        for theme in themes {
+            try Data().write(to: directory.appendingPathComponent(theme))
+        }
+    }
+
     @Test func readThemeID_returnsNilForUnsetSlot() {
         let store = MockPreferencesStore(values: [
             "DVTFontAndColorCurrentTheme": "Active.xccolortheme",
@@ -463,6 +491,35 @@ struct ThemeServiceTests {
         _ = service.discoverThemes()
 
         #expect(lookups == 2)
+    }
+
+    @Test func discoverThemes_findsAnXcodeOutsideApplications() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try makeFakeXcode(at: root.appendingPathComponent("Xcodes/Xcode-16.app"), themes: ["Nord.xccolortheme"])
+
+        let service = makeDiscoveryService(root: root, xcodes: ["Xcodes/Xcode-16.app"])
+
+        #expect(service.discoverThemes().contains { $0.isBuiltIn && $0.displayName == "Nord" })
+    }
+
+    @Test func discoverThemes_keepsOneRowPerBuiltInThemeNameAcrossXcodes() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Both versions ship "Default (Dark)"; only the newer one ships "Nord".
+        try makeFakeXcode(at: root.appendingPathComponent("Xcode.app"), themes: ["Default (Dark).xccolortheme"])
+        try makeFakeXcode(
+            at: root.appendingPathComponent("Xcode-beta.app"),
+            themes: ["Default (Dark).xccolortheme", "Nord.xccolortheme"]
+        )
+
+        let service = makeDiscoveryService(root: root, xcodes: ["Xcode.app", "Xcode-beta.app"])
+        let builtIns = service.discoverThemes().filter(\.isBuiltIn)
+
+        #expect(builtIns.filter { $0.displayName == "Default (Dark)" }.count == 1)
+        #expect(builtIns.filter { $0.displayName == "Nord" }.count == 1)
+        // Duplicate ids would collide in the menu's ForEach.
+        #expect(Set(builtIns.map(\.id)).count == builtIns.count)
     }
 
     @Test func discoverThemes_cachesAFailedLookupToo() {

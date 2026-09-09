@@ -101,6 +101,7 @@ final class ThemeService: ThemeServicing {
     private let isXcodeRunning: () -> Bool
     private let readDeveloperDirectory: () -> String?
     private let developerDirectoryTTL: TimeInterval
+    private let installedXcodes: () -> [URL]
     private let logger: Logger
 
     /// Last `xcode-select -p` result and when it was read. `nil` values are cached too:
@@ -112,23 +113,34 @@ final class ThemeService: ThemeServicing {
         isXcodeRunning: @escaping () -> Bool = ThemeService.defaultIsXcodeRunning,
         readDeveloperDirectory: @escaping () -> String? = ThemeService.defaultDeveloperDirectory,
         developerDirectoryTTL: TimeInterval = 60,
+        installedXcodes: @escaping () -> [URL] = ThemeService.defaultInstalledXcodes,
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeService")
     ) {
         self.preferences = preferences
         self.isXcodeRunning = isXcodeRunning
         self.readDeveloperDirectory = readDeveloperDirectory
         self.developerDirectoryTTL = developerDirectoryTTL
+        self.installedXcodes = installedXcodes
         self.logger = logger
     }
 
     // MARK: - Theme Discovery
 
     /// Returns all available themes sorted: built-in first, then user-defined, alphabetically.
+    ///
+    /// Every installed Xcode ships the same set of built-in theme names, so those are
+    /// deduplicated by file name; the active Xcode is scanned first and wins. User themes
+    /// are not deduplicated against them: a user copy of a built-in theme keeps the same
+    /// file name but is a separate row (see `XcodeTheme.id`).
     func discoverThemes() -> [XcodeTheme] {
         var themes: [XcodeTheme] = []
+        var seenBuiltIns: Set<String> = []
 
         for directory in systemThemeDirectories() {
-            themes.append(contentsOf: scanDirectory(directory, isBuiltIn: true))
+            for theme in scanDirectory(directory, isBuiltIn: true)
+            where seenBuiltIns.insert(theme.fileName).inserted {
+                themes.append(theme)
+            }
         }
         themes.append(contentsOf: scanDirectory(Self.userThemeDirectory(), isBuiltIn: false))
 
@@ -208,25 +220,31 @@ final class ThemeService: ThemeServicing {
 
     // MARK: - Path Helpers
 
+    /// Theme directories of every Xcode on the machine, active one first.
+    ///
+    /// Xcodes.app keeps several versions side by side and not necessarily under
+    /// `/Applications`, so the list comes from LaunchServices rather than fixed paths.
     private func systemThemeDirectories() -> [URL] {
         var directories: [URL] = []
 
         if let developerDir = developerDirectory() {
-            let contentsDir = URL(fileURLWithPath: developerDir).deletingLastPathComponent()
-            let themeDir = contentsDir
-                .appendingPathComponent("SharedFrameworks/DVTUserInterfaceKit.framework")
-                .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
-            directories.append(themeDir)
+            // `xcode-select -p` points at Xcode.app/Contents/Developer.
+            directories.append(
+                Self.themeDirectory(inXcodeContents: URL(fileURLWithPath: developerDir).deletingLastPathComponent())
+            )
         }
 
-        let fallbackApps = ["/Applications/Xcode.app", "/Applications/Xcode-beta.app"]
-        for appPath in fallbackApps {
-            let dir = URL(fileURLWithPath: appPath)
-                .appendingPathComponent("Contents/SharedFrameworks/DVTUserInterfaceKit.framework")
-                .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
-            if !directories.contains(dir) { directories.append(dir) }
+        for app in installedXcodes() {
+            let directory = Self.themeDirectory(inXcodeContents: app.appendingPathComponent("Contents"))
+            if !directories.contains(directory) { directories.append(directory) }
         }
         return directories
+    }
+
+    private static func themeDirectory(inXcodeContents contents: URL) -> URL {
+        contents
+            .appendingPathComponent("SharedFrameworks/DVTUserInterfaceKit.framework")
+            .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
     }
 
     /// `xcode-select -p` costs a process spawn, and the answer only changes when someone
@@ -262,6 +280,11 @@ final class ThemeService: ThemeServicing {
     }
 
     // MARK: - Defaults
+
+    /// Every registered Xcode, wherever it lives. Betas share the release bundle id.
+    private static func defaultInstalledXcodes() -> [URL] {
+        NSWorkspace.shared.urlsForApplications(withBundleIdentifier: xcodeDomain)
+    }
 
     private static func defaultDeveloperDirectory() -> String? {
         runShell("/usr/bin/xcode-select", arguments: ["-p"])
