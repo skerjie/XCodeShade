@@ -54,7 +54,9 @@ scripts/
 ## Runtime Model
 
 - `ThemeService` discovers themes from:
-  - Xcode built-in directories (`xcode-select -p` + app fallbacks)
+  - Xcode built-in directories (`xcode-select -p` + app fallbacks). The `xcode-select`
+    result is cached for 60s, so repeated discovery does not respawn the process; the TTL
+    is what lets `xcode-select -s` be picked up without restarting the app.
   - user themes (`~/Library/Developer/Xcode/UserData/FontAndColorThemes`)
 - Theme identifiers are file names with extension, e.g. `Default (Dark).xccolortheme`.
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
@@ -154,6 +156,6 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 ## Improvement Backlog
 
 1. Ship updates with Sparkle; there is no update channel yet.
-2. Cache the `xcode-select -p` lookup instead of spawning a process on every discovery.
-3. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
-4. Enable Swift 6 language mode (`ThemeService`/`AppearanceMonitor` are not `Sendable` yet).
+2. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
+3. Enable Swift 6 language mode. `ThemeService` now also carries mutable cache state, so
+   it needs an isolation decision, not just a `Sendable` conformance.

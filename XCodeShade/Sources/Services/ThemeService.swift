@@ -99,15 +99,25 @@ final class ThemeService: ThemeServicing {
 
     private let preferences: XcodePreferencesStoring
     private let isXcodeRunning: () -> Bool
+    private let readDeveloperDirectory: () -> String?
+    private let developerDirectoryTTL: TimeInterval
     private let logger: Logger
+
+    /// Last `xcode-select -p` result and when it was read. `nil` values are cached too:
+    /// a failing lookup should not be retried once per directory scan either.
+    private var cachedDeveloperDirectory: (value: String?, readAt: Date)?
 
     init(
         preferences: XcodePreferencesStoring = CFPreferencesStore(domain: ThemeService.xcodeDomain),
         isXcodeRunning: @escaping () -> Bool = ThemeService.defaultIsXcodeRunning,
+        readDeveloperDirectory: @escaping () -> String? = ThemeService.defaultDeveloperDirectory,
+        developerDirectoryTTL: TimeInterval = 60,
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeService")
     ) {
         self.preferences = preferences
         self.isXcodeRunning = isXcodeRunning
+        self.readDeveloperDirectory = readDeveloperDirectory
+        self.developerDirectoryTTL = developerDirectoryTTL
         self.logger = logger
     }
 
@@ -117,7 +127,7 @@ final class ThemeService: ThemeServicing {
     func discoverThemes() -> [XcodeTheme] {
         var themes: [XcodeTheme] = []
 
-        for directory in Self.systemThemeDirectories() {
+        for directory in systemThemeDirectories() {
             themes.append(contentsOf: scanDirectory(directory, isBuiltIn: true))
         }
         themes.append(contentsOf: scanDirectory(Self.userThemeDirectory(), isBuiltIn: false))
@@ -198,10 +208,10 @@ final class ThemeService: ThemeServicing {
 
     // MARK: - Path Helpers
 
-    private static func systemThemeDirectories() -> [URL] {
+    private func systemThemeDirectories() -> [URL] {
         var directories: [URL] = []
 
-        if let developerDir = runShell("/usr/bin/xcode-select", arguments: ["-p"]) {
+        if let developerDir = developerDirectory() {
             let contentsDir = URL(fileURLWithPath: developerDir).deletingLastPathComponent()
             let themeDir = contentsDir
                 .appendingPathComponent("SharedFrameworks/DVTUserInterfaceKit.framework")
@@ -217,6 +227,20 @@ final class ThemeService: ThemeServicing {
             if !directories.contains(dir) { directories.append(dir) }
         }
         return directories
+    }
+
+    /// `xcode-select -p` costs a process spawn, and the answer only changes when someone
+    /// runs `xcode-select -s`. Cached briefly: long enough that a scan is free, short
+    /// enough that switching the active Xcode is picked up without restarting the app.
+    private func developerDirectory() -> String? {
+        if let cached = cachedDeveloperDirectory,
+           Date().timeIntervalSince(cached.readAt) < developerDirectoryTTL {
+            return cached.value
+        }
+
+        let value = readDeveloperDirectory()
+        cachedDeveloperDirectory = (value, Date())
+        return value
     }
 
     private static func userThemeDirectory() -> URL {
@@ -238,6 +262,10 @@ final class ThemeService: ThemeServicing {
     }
 
     // MARK: - Defaults
+
+    private static func defaultDeveloperDirectory() -> String? {
+        runShell("/usr/bin/xcode-select", arguments: ["-p"])
+    }
 
     private static func defaultIsXcodeRunning() -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dt.Xcode").first?.isTerminated == false

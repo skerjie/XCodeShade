@@ -428,6 +428,59 @@ struct ThemeServiceTests {
         #expect(store.string(forKey: "XCFontAndColorCurrentTheme") == theme.fileName)
         #expect(store.integerWriteHistory.isEmpty)
     }
+
+    @Test func discoverThemes_looksUpTheDeveloperDirectoryOnceWithinTheTTL() {
+        var lookups = 0
+        let service = ThemeService(
+            preferences: MockPreferencesStore(),
+            isXcodeRunning: { false },
+            readDeveloperDirectory: {
+                lookups += 1
+                return "/Applications/Xcode.app/Contents/Developer"
+            }
+        )
+
+        _ = service.discoverThemes()
+        _ = service.discoverThemes()
+
+        #expect(lookups == 1)
+    }
+
+    @Test func discoverThemes_looksUpAgainOnceTheCacheHasExpired() {
+        var lookups = 0
+        // A zero TTL expires immediately, standing in for `xcode-select -s` between scans.
+        let service = ThemeService(
+            preferences: MockPreferencesStore(),
+            isXcodeRunning: { false },
+            readDeveloperDirectory: {
+                lookups += 1
+                return "/Applications/Xcode.app/Contents/Developer"
+            },
+            developerDirectoryTTL: 0
+        )
+
+        _ = service.discoverThemes()
+        _ = service.discoverThemes()
+
+        #expect(lookups == 2)
+    }
+
+    @Test func discoverThemes_cachesAFailedLookupToo() {
+        var lookups = 0
+        let service = ThemeService(
+            preferences: MockPreferencesStore(),
+            isXcodeRunning: { false },
+            readDeveloperDirectory: {
+                lookups += 1
+                return nil
+            }
+        )
+
+        _ = service.discoverThemes()
+        _ = service.discoverThemes()
+
+        #expect(lookups == 1)
+    }
 }
 
 private final class MockAppearanceMonitor: AppearanceMonitoring {
