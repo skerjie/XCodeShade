@@ -11,7 +11,7 @@ struct AvailableUpdate: Equatable {
 /// Every failure is silent by design: no network, API rate limiting, a private repository
 /// and "no releases published yet" are all ordinary states, and a menu bar utility must
 /// not nag about any of them.
-struct UpdateChecker {
+struct UpdateChecker: Sendable {
 
     static let releasesEndpoint = URL(
         string: "https://api.github.com/repos/skerjie/XCodeShade/releases/latest"
@@ -28,11 +28,11 @@ struct UpdateChecker {
     }
 
     private let currentVersion: String
-    private let fetch: () async throws -> Data
+    private let fetch: @Sendable () async throws -> Data
 
     init(
         currentVersion: String = UpdateChecker.bundleVersion(),
-        fetch: @escaping () async throws -> Data = UpdateChecker.fetchLatestRelease
+        fetch: @escaping @Sendable () async throws -> Data = UpdateChecker.fetchLatestRelease
     ) {
         self.currentVersion = currentVersion
         self.fetch = fetch

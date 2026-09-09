@@ -154,6 +154,11 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 - `SMAppService.mainApp.register()` needs a properly signed bundle. It fails with
   "Operation not permitted" for unsigned or ad-hoc builds, so Launch at Login can only be
   exercised on a Developer ID build, ideally installed in `/Applications`.
+- The project builds in Swift 6 language mode. `AppearanceMonitor` and the
+  `AppearanceMonitoring` protocol are `@MainActor`; `systemIsDark()` is `nonisolated`
+  because it only reads global defaults, and `observer` is `nonisolated(unsafe)` so the
+  non-isolated `deinit` can unregister it. `ThemeService` is deliberately *not* isolated:
+  it is never sent across isolation domains, so an annotation would buy nothing.
 - Menu content should stay simple (`Button`, `Menu`, `Divider`, `Text`) because `.menuBarExtraStyle(.menu)` maps to native menu items.
 - If `IDEAppearance` in Xcode is manually pinned to Light/Dark, Xcode stops following the
   system, so slot switching has no visible effect. The app preserves that setting rather
@@ -161,6 +166,5 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 
 ## Improvement Backlog
 
-1. Ship updates with Sparkle; there is no update channel yet.
-2. Enable Swift 6 language mode. `ThemeService` now also carries mutable cache state, so
+1. Cover `discoverThemes` sorting and directory scanning with tests. `ThemeService` now also carries mutable cache state, so
    it needs an isolation decision, not just a `Sendable` conformance.

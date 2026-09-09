@@ -20,7 +20,8 @@ let project = Project(
                 base: [
                     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
                     "DEVELOPMENT_TEAM": "QMNXFRSMX5",
-                    "ENABLE_HARDENED_RUNTIME": "YES"
+                    "ENABLE_HARDENED_RUNTIME": "YES",
+                    "SWIFT_VERSION": "6.0"
                 ],
                 configurations: [
                     // Automatic signing keeps local runs painless.
@@ -42,7 +43,8 @@ let project = Project(
             sources: ["XCodeShade/Tests/**"],
             dependencies: [
                 .target(name: "XCodeShade")
-            ]
+            ],
+            settings: .settings(base: ["SWIFT_VERSION": "6.0"])
         )
     ]
 )

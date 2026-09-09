@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 
+@MainActor
 protocol AppearanceMonitoring: AnyObject {
     var isDarkMode: Bool { get }
     var isDarkModePublisher: AnyPublisher<Bool, Never> { get }
@@ -8,6 +9,7 @@ protocol AppearanceMonitoring: AnyObject {
 
 /// Monitors macOS system appearance and publishes dark mode state.
 /// Uses DistributedNotificationCenter to observe real-time appearance changes.
+@MainActor
 final class AppearanceMonitor: ObservableObject, AppearanceMonitoring {
 
     /// `AppleInterfaceStyle` can still hold the old value when the notification arrives,
@@ -19,7 +21,9 @@ final class AppearanceMonitor: ObservableObject, AppearanceMonitoring {
     var isDarkModePublisher: AnyPublisher<Bool, Never> { $isDarkMode.eraseToAnyPublisher() }
 
     private let readSystemIsDark: () -> Bool
-    private var observer: NSObjectProtocol?
+    /// `nonisolated(unsafe)` so `deinit`, which is not main-actor isolated, can unregister
+    /// it. Written once in `init` and read once in `deinit`, never concurrently.
+    nonisolated(unsafe) private var observer: NSObjectProtocol?
 
     init(readSystemIsDark: @escaping () -> Bool = AppearanceMonitor.systemIsDark) {
         self.readSystemIsDark = readSystemIsDark
@@ -30,7 +34,8 @@ final class AppearanceMonitor: ObservableObject, AppearanceMonitoring {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.syncAppearance()
+            // The observer was registered on the main queue, so this really is the main actor.
+            MainActor.assumeIsolated { self?.syncAppearance() }
         }
     }
 
@@ -58,13 +63,16 @@ final class AppearanceMonitor: ObservableObject, AppearanceMonitoring {
             return
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pollInterval) { [weak self] in
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.pollInterval))
             self?.poll(attemptsLeft: attemptsLeft - 1)
         }
     }
 
     /// Reads the global domain directly, bypassing any value NSUserDefaults already cached.
-    static func systemIsDark() -> Bool {
+    ///
+    /// `nonisolated` because it touches no state of this class, only the global defaults.
+    nonisolated static func systemIsDark() -> Bool {
         CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
         let style = CFPreferencesCopyAppValue("AppleInterfaceStyle" as CFString, kCFPreferencesAnyApplication)
         return (style as? String) == "Dark"
