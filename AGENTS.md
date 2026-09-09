@@ -113,8 +113,12 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 5. `AppearanceMonitor` must read the global domain through `CFPreferences` after
    `CFPreferencesAppSynchronize`. `UserDefaults` can serve a cached value, which would
    make the poll below spin against a stale reading and never see the change.
-6. The appearance subscription uses `.dropFirst()`; the replayed current value would
+6. The appearance subscriptions use `.dropFirst()`; the replayed current value would
    otherwise duplicate the apply that `refreshThemes()` already performed in `init`.
+7. There are two of those subscriptions on purpose. `isDarkMode` follows the system
+   immediately so the menu never lies, while the preference write is debounced: flipping
+   the system appearance back and forth would otherwise rewrite Xcode's preferences once
+   per flip. Do not fold them back together.
 
 ## Update Check
 
@@ -150,7 +154,6 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 ## Improvement Backlog
 
 1. Ship updates with Sparkle; there is no update channel yet.
-2. Add optional debounce/rate-limit for rapid appearance flips to avoid redundant writes.
-3. Cache the `xcode-select -p` lookup instead of spawning a process on every discovery.
-4. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
-5. Enable Swift 6 language mode (`ThemeService`/`AppearanceMonitor` are not `Sendable` yet).
+2. Cache the `xcode-select -p` lookup instead of spawning a process on every discovery.
+3. Support Xcode installs outside `/Applications` (Xcodes.app manages several versions).
+4. Enable Swift 6 language mode (`ThemeService`/`AppearanceMonitor` are not `Sendable` yet).

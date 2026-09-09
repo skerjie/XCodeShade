@@ -35,6 +35,7 @@ final class ThemeCoordinator: ObservableObject {
     private let appearanceMonitor: AppearanceMonitoring
     private let updateChecker: UpdateChecker
     private let pasteboard: NSPasteboard
+    private let applyDelay: DispatchQueue.SchedulerTimeType.Stride
     private let logger: Logger
     private var cancellables = Set<AnyCancellable>()
 
@@ -45,12 +46,14 @@ final class ThemeCoordinator: ObservableObject {
         appearanceMonitor: AppearanceMonitoring = AppearanceMonitor(),
         updateChecker: UpdateChecker = UpdateChecker(),
         pasteboard: NSPasteboard = .general,
+        applyDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(300),
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeCoordinator")
     ) {
         self.themeService = themeService
         self.appearanceMonitor = appearanceMonitor
         self.updateChecker = updateChecker
         self.pasteboard = pasteboard
+        self.applyDelay = applyDelay
         self.isDarkMode = appearanceMonitor.isDarkMode
         self.logger = logger
         refreshThemes()
@@ -149,16 +152,26 @@ final class ThemeCoordinator: ObservableObject {
     }
 
     private func bindAppearanceChanges() {
+        // The menu must name the current appearance immediately; only the write is delayed.
+        appearanceChanges()
+            .sink { [weak self] isDark in self?.isDarkMode = isDark }
+            .store(in: &cancellables)
+
+        // Flipping the system appearance back and forth would otherwise rewrite Xcode's
+        // preferences once per flip, and each write nudges IDEAppearance twice.
+        appearanceChanges()
+            .debounce(for: applyDelay, scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.applyThemeForCurrentAppearanceIfNeeded() }
+            .store(in: &cancellables)
+    }
+
+    /// System appearance changes, without the value the publisher replays on subscribe:
+    /// `refreshThemes` in `init` already applied that state.
+    private func appearanceChanges() -> AnyPublisher<Bool, Never> {
         appearanceMonitor.isDarkModePublisher
             .removeDuplicates()
-            // The publisher replays its current value on subscribe; `refreshThemes` in
-            // `init` already applied that state, so only react to real changes.
             .dropFirst()
-            .sink { [weak self] isDark in
-                self?.isDarkMode = isDark
-                self?.applyThemeForCurrentAppearanceIfNeeded()
-            }
-            .store(in: &cancellables)
+            .eraseToAnyPublisher()
     }
 
     private func applyThemeForCurrentAppearanceIfNeeded() {

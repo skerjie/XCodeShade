@@ -15,14 +15,21 @@ struct ThemeCoordinatorTests {
             currentVersion: "1.0.0",
             fetch: { throw URLError(.notConnectedToInternet) }
         ),
-        pasteboard: NSPasteboard = .general
+        pasteboard: NSPasteboard = .general,
+        applyDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(1)
     ) -> ThemeCoordinator {
         ThemeCoordinator(
             themeService: service,
             appearanceMonitor: appearance,
             updateChecker: updateChecker,
-            pasteboard: pasteboard
+            pasteboard: pasteboard,
+            applyDelay: applyDelay
         )
+    }
+
+    /// Lets the debounced apply run. Comfortably longer than the 1 ms test delay.
+    private func waitForDebounce() async throws {
+        try await Task.sleep(for: .milliseconds(100))
     }
 
     @Test func selectTheme_appliesToCurrentAppearanceSlot() {
@@ -39,7 +46,7 @@ struct ThemeCoordinatorTests {
         #expect(service.appliedThemes[0].isDark == true)
     }
 
-    @Test func appearanceChange_reappliesConfiguredSlotTheme() async {
+    @Test func appearanceChange_reappliesConfiguredSlotTheme() async throws {
         let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
         let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dark.xccolortheme"), isBuiltIn: false)
 
@@ -53,7 +60,7 @@ struct ThemeCoordinatorTests {
         service.appliedThemes.removeAll()
 
         appearance.setDarkMode(true)
-        await Task.yield()
+        try await waitForDebounce()
 
         #expect(service.appliedThemes.count == 1)
         #expect(service.appliedThemes.first?.fileName == dark.fileName)
@@ -79,6 +86,48 @@ struct ThemeCoordinatorTests {
 
         #expect(service.appliedThemes.isEmpty)
         #expect(coordinator.darkThemeID == nil)
+    }
+
+    @Test func rapidAppearanceFlips_produceASingleWrite() async throws {
+        let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
+        let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dark.xccolortheme"), isBuiltIn: false)
+        let service = MockThemeService(
+            availableThemes: [light, dark],
+            lightThemeID: light.fileName,
+            darkThemeID: dark.fileName
+        )
+        let appearance = MockAppearanceMonitor(isDarkMode: false)
+        // Long enough that the whole burst below lands inside one debounce window.
+        let coordinator = makeCoordinator(service, appearance, applyDelay: .milliseconds(50))
+        service.appliedThemes.removeAll()
+
+        appearance.setDarkMode(true)
+        appearance.setDarkMode(false)
+        appearance.setDarkMode(true)
+        try await Task.sleep(for: .milliseconds(200))
+
+        #expect(service.appliedThemes.count == 1)
+        #expect(service.appliedThemes.first?.isDark == true)
+        #expect(coordinator.isDarkMode == true)
+    }
+
+    @Test func appearanceChange_updatesTheMenuBeforeItWrites() {
+        let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
+        let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dusk.xccolortheme"), isBuiltIn: false)
+        let service = MockThemeService(
+            availableThemes: [light, dark],
+            lightThemeID: light.fileName,
+            darkThemeID: dark.fileName
+        )
+        let appearance = MockAppearanceMonitor(isDarkMode: false)
+        let coordinator = makeCoordinator(service, appearance, applyDelay: .milliseconds(50))
+        service.appliedThemes.removeAll()
+
+        appearance.setDarkMode(true)
+
+        #expect(coordinator.isDarkMode == true)
+        #expect(coordinator.activeThemeName == "Dusk")
+        #expect(service.appliedThemes.isEmpty)
     }
 
     @Test func activeThemeName_followsTheCurrentAppearance() {
