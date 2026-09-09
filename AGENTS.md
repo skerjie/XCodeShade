@@ -163,8 +163,3 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 - If `IDEAppearance` in Xcode is manually pinned to Light/Dark, Xcode stops following the
   system, so slot switching has no visible effect. The app preserves that setting rather
   than resetting it.
-
-## Improvement Backlog
-
-1. Cover `discoverThemes` sorting and directory scanning with tests. `ThemeService` now also carries mutable cache state, so
-   it needs an isolation decision, not just a `Sendable` conformance.

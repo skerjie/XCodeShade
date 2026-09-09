@@ -102,6 +102,7 @@ final class ThemeService: ThemeServicing {
     private let readDeveloperDirectory: () -> String?
     private let developerDirectoryTTL: TimeInterval
     private let installedXcodes: () -> [URL]
+    private let userThemeDirectory: URL
     private let logger: Logger
 
     /// Last `xcode-select -p` result and when it was read. `nil` values are cached too:
@@ -114,6 +115,7 @@ final class ThemeService: ThemeServicing {
         readDeveloperDirectory: @escaping () -> String? = ThemeService.defaultDeveloperDirectory,
         developerDirectoryTTL: TimeInterval = 60,
         installedXcodes: @escaping () -> [URL] = ThemeService.defaultInstalledXcodes,
+        userThemeDirectory: URL = ThemeService.defaultUserThemeDirectory,
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeService")
     ) {
         self.preferences = preferences
@@ -121,6 +123,7 @@ final class ThemeService: ThemeServicing {
         self.readDeveloperDirectory = readDeveloperDirectory
         self.developerDirectoryTTL = developerDirectoryTTL
         self.installedXcodes = installedXcodes
+        self.userThemeDirectory = userThemeDirectory
         self.logger = logger
     }
 
@@ -142,7 +145,7 @@ final class ThemeService: ThemeServicing {
                 themes.append(theme)
             }
         }
-        themes.append(contentsOf: scanDirectory(Self.userThemeDirectory(), isBuiltIn: false))
+        themes.append(contentsOf: scanDirectory(userThemeDirectory, isBuiltIn: false))
 
         themes.sort { lhs, rhs in
             if lhs.isBuiltIn != rhs.isBuiltIn { return lhs.isBuiltIn }
@@ -261,11 +264,6 @@ final class ThemeService: ThemeServicing {
         return value
     }
 
-    private static func userThemeDirectory() -> URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Developer/Xcode/UserData/FontAndColorThemes")
-    }
-
     private func scanDirectory(_ directory: URL, isBuiltIn: Bool) -> [XcodeTheme] {
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: directory,
@@ -280,6 +278,11 @@ final class ThemeService: ThemeServicing {
     }
 
     // MARK: - Defaults
+
+    static var defaultUserThemeDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Developer/Xcode/UserData/FontAndColorThemes")
+    }
 
     /// Every registered Xcode, wherever it lives. Betas share the release bundle id.
     private static func defaultInstalledXcodes() -> [URL] {

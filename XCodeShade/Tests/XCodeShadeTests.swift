@@ -382,14 +382,23 @@ struct XcodePreferencesDiagnosticsTests {
 
 struct ThemeServiceTests {
 
-    /// A service that only sees the fake Xcodes below: no `xcode-select`, no real install.
-    private func makeDiscoveryService(root: URL, xcodes: [String]) -> ThemeService {
+    /// A service that sees only what the test puts on disk: no `xcode-select`, no real
+    /// Xcode, and no themes from the developer running the suite.
+    private func makeDiscoveryService(root: URL, xcodes: [String], userThemes: String = "UserThemes") -> ThemeService {
         ThemeService(
             preferences: MockPreferencesStore(),
             isXcodeRunning: { false },
             readDeveloperDirectory: { nil },
-            installedXcodes: { xcodes.map { root.appendingPathComponent($0) } }
+            installedXcodes: { xcodes.map { root.appendingPathComponent($0) } },
+            userThemeDirectory: root.appendingPathComponent(userThemes)
         )
+    }
+
+    private func makeThemeFiles(in directory: URL, named names: [String]) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for name in names {
+            try Data().write(to: directory.appendingPathComponent(name))
+        }
     }
 
     private func makeTemporaryDirectory() throws -> URL {
@@ -400,14 +409,12 @@ struct ThemeServiceTests {
     }
 
     private func makeFakeXcode(at app: URL, themes: [String]) throws {
-        let directory = app
-            .appendingPathComponent("Contents/SharedFrameworks/DVTUserInterfaceKit.framework")
-            .appendingPathComponent("Versions/A/Resources/FontAndColorThemes")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-
-        for theme in themes {
-            try Data().write(to: directory.appendingPathComponent(theme))
-        }
+        try makeThemeFiles(
+            in: app
+                .appendingPathComponent("Contents/SharedFrameworks/DVTUserInterfaceKit.framework")
+                .appendingPathComponent("Versions/A/Resources/FontAndColorThemes"),
+            named: themes
+        )
     }
 
     @Test func readThemeID_returnsNilForUnsetSlot() {
@@ -520,6 +527,68 @@ struct ThemeServiceTests {
         #expect(builtIns.filter { $0.displayName == "Nord" }.count == 1)
         // Duplicate ids would collide in the menu's ForEach.
         #expect(Set(builtIns.map(\.id)).count == builtIns.count)
+    }
+
+    @Test func discoverThemes_sortsBuiltInsFirstThenByNameIgnoringCase() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try makeFakeXcode(
+            at: root.appendingPathComponent("Xcode.app"),
+            themes: ["zebra.xccolortheme", "Basic.xccolortheme"]
+        )
+        try makeThemeFiles(
+            in: root.appendingPathComponent("UserThemes"),
+            named: ["Nord.xccolortheme", "aurora.xccolortheme"]
+        )
+
+        let names = makeDiscoveryService(root: root, xcodes: ["Xcode.app"])
+            .discoverThemes()
+            .map(\.displayName)
+
+        #expect(names == ["Basic", "zebra", "aurora", "Nord"])
+    }
+
+    @Test func discoverThemes_keepsAUserCopyOfABuiltInThemeAsItsOwnRow() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // The usual way to customise a theme: duplicate it, keeping the file name.
+        try makeFakeXcode(at: root.appendingPathComponent("Xcode.app"), themes: ["Dusk.xccolortheme"])
+        try makeThemeFiles(in: root.appendingPathComponent("UserThemes"), named: ["Dusk.xccolortheme"])
+
+        let themes = makeDiscoveryService(root: root, xcodes: ["Xcode.app"]).discoverThemes()
+
+        #expect(themes.count == 2)
+        #expect(themes.filter(\.isBuiltIn).count == 1)
+        #expect(Set(themes.map(\.id)).count == 2)
+    }
+
+    @Test func discoverThemes_ignoresFilesThatAreNotThemes() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try makeFakeXcode(
+            at: root.appendingPathComponent("Xcode.app"),
+            themes: [
+                "Basic.xccolortheme",
+                "Legacy.DVTCOLORTHEME",   // older extension, and case must not matter
+                "README.md",
+                ".hidden.xccolortheme"
+            ]
+        )
+
+        let names = makeDiscoveryService(root: root, xcodes: ["Xcode.app"])
+            .discoverThemes()
+            .map(\.displayName)
+
+        #expect(names == ["Basic", "Legacy"])
+    }
+
+    @Test func discoverThemes_returnsNothingWhenTheDirectoriesAreMissing() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let service = makeDiscoveryService(root: root, xcodes: ["Nowhere.app"])
+
+        #expect(service.discoverThemes().isEmpty)
     }
 
     @Test func discoverThemes_cachesAFailedLookupToo() {
