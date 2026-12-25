@@ -361,6 +361,69 @@ struct ThemePaletteTests {
 
         #expect(ThemePalette(contentsOf: url) == nil)
     }
+
+    private func writeWorkspaceTheme(_ recipe: [String: Any]) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("XCodeShadeTest-\(UUID().uuidString).xcworkspacecolortheme")
+        try JSONSerialization
+            .data(withJSONObject: ["fileVersion": 1, "recipe": recipe])
+            .write(to: url)
+
+        return url
+    }
+
+    private func oklch(_ lightness: Double, _ chroma: Double, _ hue: Double) -> [String: Any] {
+        [
+            "lightness": ["exact": lightness],
+            "chroma": ["exact": chroma],
+            "hue": ["radians": hue],
+            "gamut": "P3",
+            "opacity": 1
+        ]
+    }
+
+    @Test func readsAnXcode26ThemeFromOKLCH() throws {
+        // Reference OKLCH values of sRGB white, red and green.
+        let url = try writeWorkspaceTheme([
+            "background": ["customColor": oklch(1.0, 0.0, 0.0)],
+            "palette": [
+                "colorOverrides": [
+                    "comment": ["color": oklch(0.866_44, 0.294_83, 2.487_00)],
+                    "keyword": ["color": oklch(0.627_96, 0.257_68, 0.510_22)],
+                    "plainText": ["color": oklch(0.5, 0.0, 0.0)]
+                ]
+            ]
+        ])
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let palette = try #require(ThemePalette(contentsOf: url))
+        let background = try #require(palette.background.usingColorSpace(.extendedSRGB))
+        let keyword = try #require(palette.syntax.first?.usingColorSpace(.extendedSRGB))
+        let comment = try #require(palette.syntax.last?.usingColorSpace(.extendedSRGB))
+
+        #expect(abs(background.redComponent - 1) < 0.001)
+        #expect(abs(background.blueComponent - 1) < 0.001)
+        // Only roles the file overrides are drawn, in keyword, type, string, comment order.
+        #expect(palette.syntax.count == 2)
+        #expect(abs(keyword.redComponent - 1) < 0.001)
+        #expect(abs(keyword.greenComponent) < 0.001)
+        #expect(abs(comment.greenComponent - 1) < 0.001)
+        #expect(abs(comment.redComponent) < 0.001)
+    }
+
+    @Test func rejectsAnXcode26ThemeWithoutCustomBackgroundOrOverrides() throws {
+        let noBackground = try writeWorkspaceTheme([
+            "palette": ["colorOverrides": ["keyword": ["color": oklch(0.6, 0.2, 0.5)]]]
+        ])
+        let noOverrides = try writeWorkspaceTheme(["background": ["customColor": oklch(0.2, 0.0, 0.0)]])
+        defer {
+            try? FileManager.default.removeItem(at: noBackground)
+            try? FileManager.default.removeItem(at: noOverrides)
+        }
+
+        #expect(ThemePalette(contentsOf: noBackground) == nil)
+        #expect(ThemePalette(contentsOf: noOverrides) == nil)
+    }
 }
 
 struct XcodePreferencesDiagnosticsTests {

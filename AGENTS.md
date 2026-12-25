@@ -34,7 +34,7 @@ XCodeShade/Sources/
 ├── Models/
 │   ├── XcodeTheme.swift         # Menu row for either theme system; id = source + preferenceValue
 │   ├── WorkspaceTheme.swift     # Xcode 26+ slot selection (preset / savedRecipe)
-│   └── ThemePalette.swift       # Parses .xccolortheme colors, draws the menu swatch
+│   └── ThemePalette.swift       # Parses .xccolortheme / .xcworkspacecolortheme (OKLCH) colors, draws the swatch
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
 │   ├── AppearanceMonitor.swift  # System appearance observer (DistributedNotificationCenter)

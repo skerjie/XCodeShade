@@ -16,7 +16,8 @@ colours next to its name.
 
 ## Features
 
-- Every built-in and custom theme, each with a colour preview of its background and syntax
+- Every built-in and custom theme, each with a colour preview of its background and syntax.
+  Xcode 26+ presets have no preview: their colours exist only inside Xcode
 - A menu header naming the theme and appearance in use right now
 - One click applies a theme to the current appearance
 - Explicit Light and Dark slot assignment
