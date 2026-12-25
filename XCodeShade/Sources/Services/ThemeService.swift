@@ -23,6 +23,9 @@ struct XcodePreferencesDiagnostics {
 }
 
 protocol ThemeServicing {
+    /// True when Xcode itself switches between the light and dark slot on a system
+    /// appearance change, so nothing has to be rewritten then.
+    var switchesSlotsWithAppearance: Bool { get }
     func discoverThemes() -> [XcodeTheme]
     func readThemeID(isDark: Bool) -> String?
     func applyTheme(_ theme: XcodeTheme, isDark: Bool)
@@ -419,6 +422,10 @@ extension ThemeService {
         preferences.setData(data, forKey: Self.workspaceThemeSettingsKey)
         _ = preferences.synchronize()
     }
+
+    /// Xcode 26+ keeps both slots in `DVTWorkspaceThemeSettings` and picks one by the
+    /// current appearance on its own.
+    var switchesSlotsWithAppearance: Bool { usesWorkspaceThemes() }
 
     /// Whether the active Xcode reads `DVTWorkspaceThemeSettings` instead of the classic keys.
     func usesWorkspaceThemes() -> Bool {

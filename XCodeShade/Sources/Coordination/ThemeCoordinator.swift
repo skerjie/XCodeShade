@@ -6,12 +6,11 @@ import os
 
 /// Central coordinator that bridges theme discovery and Xcode preference writes.
 ///
-/// Xcode stores theme slots separately for light and dark appearances:
-///   - XCFontAndColorCurrentTheme      (light mode)
-///   - XCFontAndColorCurrentDarkTheme  (dark mode)
-///
-/// This coordinator observes system appearance changes and reapplies the
-/// active slot so running Xcode reflects theme changes immediately.
+/// Xcode stores theme slots separately for light and dark appearances. Before Xcode 26
+/// a running Xcode does not reliably pick up the other slot on its own, so this
+/// coordinator observes system appearance changes and reapplies the active slot. Xcode
+/// 26+ switches slots itself (`ThemeServicing.switchesSlotsWithAppearance`), and there
+/// the reapply only refreshes the menu's state.
 @MainActor
 final class ThemeCoordinator: ObservableObject {
 
@@ -189,6 +188,9 @@ final class ThemeCoordinator: ObservableObject {
         }
 
         statusMessage = nil
+        // Rewriting the slot Xcode already shows would be a no-op write on every flip.
+        guard !themeService.switchesSlotsWithAppearance else { return }
+
         themeService.applyTheme(theme, isDark: isDarkMode)
     }
 }

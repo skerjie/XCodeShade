@@ -68,6 +68,39 @@ struct ThemeCoordinatorTests {
         #expect(coordinator.isDarkMode == true)
     }
 
+    @Test func appearanceChange_onXcode26OnlyUpdatesTheMenu() async throws {
+        let light = XcodeTheme(displayName: "Sunrise", selection: .preset("Sunrise"), fileURL: nil)
+        let dark = XcodeTheme(displayName: "Midnight", selection: .preset("Midnight"), fileURL: nil)
+        let service = MockThemeService(
+            availableThemes: [light, dark],
+            lightThemeID: light.preferenceValue,
+            darkThemeID: dark.preferenceValue
+        )
+        service.switchesSlotsWithAppearance = true
+        let appearance = MockAppearanceMonitor(isDarkMode: false)
+        let coordinator = makeCoordinator(service, appearance)
+
+        appearance.setDarkMode(true)
+        try await waitForDebounce()
+
+        // Neither launch nor the flip writes: Xcode 26+ switches slots itself.
+        #expect(service.appliedThemes.isEmpty)
+        #expect(coordinator.activeThemeName == "Midnight")
+    }
+
+    @Test func selectTheme_onXcode26StillWrites() {
+        let theme = XcodeTheme(displayName: "Ember", selection: .preset("Ember"), fileURL: nil)
+        let service = MockThemeService(availableThemes: [theme])
+        service.switchesSlotsWithAppearance = true
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: true))
+
+        coordinator.selectTheme(theme)
+
+        #expect(service.appliedThemes.count == 1)
+        #expect(service.appliedThemes.first?.preferenceValue == "Ember")
+        #expect(coordinator.darkThemeID == "Ember")
+    }
+
     @Test func launch_appliesConfiguredThemeExactlyOnce() {
         let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
         let service = MockThemeService(availableThemes: [light], lightThemeID: light.preferenceValue)
@@ -933,6 +966,7 @@ private final class MockAppearanceMonitor: AppearanceMonitoring {
 
 private final class MockThemeService: ThemeServicing {
 
+    var switchesSlotsWithAppearance = false
     var availableThemes: [XcodeTheme]
     var lightThemeID: String?
     var darkThemeID: String?

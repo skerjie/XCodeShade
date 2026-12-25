@@ -73,6 +73,9 @@ scripts/
   (`Default (Dark).xccolortheme`), a preset name (`Sunrise`) or a saved recipe UUID.
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
 - `ThemeCoordinator` subscribes to `AppearanceMonitor.$isDarkMode`; when system appearance changes, it reapplies the configured slot (light/dark) for current appearance.
+  On Xcode 26+ (`ThemeServicing.switchesSlotsWithAppearance`) Xcode picks the slot itself,
+  so neither launch nor an appearance change writes anything there; only explicit menu
+  choices do. The `IDEAppearance` nudge is classic-only for the same reason.
 - Reload/apply path uses unified logging (`Logger`) and has menu diagnostics output.
 
 ## Preference Keys
