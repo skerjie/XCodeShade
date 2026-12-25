@@ -591,6 +591,22 @@ struct ThemeServiceTests {
         #expect(service.discoverThemes().isEmpty)
     }
 
+    @Test func discoverWorkspaceThemes_listsPresetsThenCustomThemes() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try makeThemeFiles(
+            in: root.appendingPathComponent("UserThemes"),
+            named: ["skrj Light.xcworkspacecolortheme", "aurora.xcworkspacecolortheme", "Classic.xccolortheme"]
+        )
+
+        let themes = makeDiscoveryService(root: root, xcodes: []).discoverWorkspaceThemes()
+
+        #expect(themes.map(\.displayName) == ThemeService.workspacePresets + ["aurora", "skrj Light"])
+        let custom = try #require(themes.last)
+        #expect(custom.selection == .savedRecipe(WorkspaceThemeSelection.recipeID(forThemeNamed: "skrj Light")))
+        #expect(custom.fileURL?.lastPathComponent == "skrj Light.xcworkspacecolortheme")
+    }
+
     @Test func discoverThemes_cachesAFailedLookupToo() {
         var lookups = 0
         let service = ThemeService(
@@ -606,6 +622,97 @@ struct ThemeServiceTests {
         _ = service.discoverThemes()
 
         #expect(lookups == 1)
+    }
+}
+
+// MARK: - WorkspaceThemeTests
+struct WorkspaceThemeTests {
+
+    private static let settingsKey = "DVTWorkspaceThemeSettings"
+
+    /// Ids Xcode 27.3 wrote for custom themes on a real machine.
+    @Test(arguments: [
+        ("skrj Light", "B0B05CDA-B79F-5FD4-9478-95DF3DDD01D9"),
+        ("skrj Dark", "CDAD726B-CABF-52F3-84B4-240CD5089D34")
+    ])
+    func recipeIDMatchesTheOneXcodeWrites(name: String, expected: String) {
+        let id = WorkspaceThemeSelection.recipeID(forThemeNamed: name)
+
+        #expect(id.uuidString == expected)
+    }
+
+    @Test func readWorkspaceSelectionDecodesPresetsAndSavedRecipes() throws {
+        let store = MockPreferencesStore(values: [
+            Self.settingsKey: try settingsData([
+                "light": ["savedRecipe": ["_0": "B0B05CDA-B79F-5FD4-9478-95DF3DDD01D9"]],
+                "dark": ["preset": ["_0": "Sunrise"]]
+            ])
+        ])
+        let service = ThemeService(preferences: store, isXcodeRunning: { false })
+
+        let light = service.readWorkspaceSelection(isDark: false)
+        let dark = service.readWorkspaceSelection(isDark: true)
+
+        let expectedID = try #require(UUID(uuidString: "B0B05CDA-B79F-5FD4-9478-95DF3DDD01D9"))
+        #expect(light == .savedRecipe(expectedID))
+        #expect(dark == .preset("Sunrise"))
+    }
+
+    @Test func readWorkspaceSelectionIsNilForUnknownCasesAndMissingSettings() throws {
+        let store = MockPreferencesStore(values: [
+            Self.settingsKey: try settingsData(["dark": ["classicTheme": ["_0": "Dusk.xccolortheme"]]])
+        ])
+        let service = ThemeService(preferences: store, isXcodeRunning: { false })
+        let empty = ThemeService(preferences: MockPreferencesStore(), isXcodeRunning: { false })
+
+        #expect(service.readWorkspaceSelection(isDark: true) == nil)
+        #expect(service.readWorkspaceSelection(isDark: false) == nil)
+        #expect(empty.readWorkspaceSelection(isDark: true) == nil)
+    }
+
+    @Test func applyWorkspaceThemeKeepsTheOtherSlotAndUnknownKeys() throws {
+        let store = MockPreferencesStore(values: [
+            Self.settingsKey: try settingsData([
+                "light": ["classicTheme": ["_0": "Dusk.xccolortheme"]],
+                "dark": ["preset": ["_0": "Ember"]],
+                "futureKey": true
+            ])
+        ])
+        let service = ThemeService(preferences: store, isXcodeRunning: { true })
+        let theme = WorkspaceTheme(displayName: "Sunrise", selection: .preset("Sunrise"), fileURL: nil)
+
+        service.applyWorkspaceTheme(theme, isDark: true)
+
+        let settings = try decodedSettings(store)
+        #expect(service.readWorkspaceSelection(isDark: true) == .preset("Sunrise"))
+        #expect((settings["light"] as? [String: Any])?["classicTheme"] != nil)
+        #expect(settings["futureKey"] as? Bool == true)
+    }
+
+    @Test func applyWorkspaceThemeCreatesTheSettingsAndLeavesClassicKeysAlone() throws {
+        let store = MockPreferencesStore(values: ["IDEAppearance": 0])
+        let service = ThemeService(preferences: store, isXcodeRunning: { true })
+        let id = WorkspaceThemeSelection.recipeID(forThemeNamed: "skrj Light")
+        let theme = WorkspaceTheme(displayName: "skrj Light", selection: .savedRecipe(id), fileURL: nil)
+
+        service.applyWorkspaceTheme(theme, isDark: false)
+
+        #expect(service.readWorkspaceSelection(isDark: false) == .savedRecipe(id))
+        #expect(store.string(forKey: "XCFontAndColorCurrentTheme") == nil)
+        #expect(store.string(forKey: "DVTFontAndColorCurrentTheme") == nil)
+        // Xcode 26+ applies the key live; the classic reload nudge must not run.
+        #expect(store.integerWriteHistory.isEmpty)
+        #expect(store.synchronizeCallCount == 1)
+    }
+
+    private func settingsData(_ settings: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: settings)
+    }
+
+    private func decodedSettings(_ store: MockPreferencesStore) throws -> [String: Any] {
+        let data = try #require(store.data(forKey: Self.settingsKey))
+
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 }
 
@@ -704,7 +811,15 @@ private final class MockPreferencesStore: XcodePreferencesStoring {
         return nil
     }
 
+    func data(forKey key: String) -> Data? {
+        values[key] as? Data
+    }
+
     func setString(_ value: String, forKey key: String) {
+        values[key] = value
+    }
+
+    func setData(_ value: Data, forKey key: String) {
         values[key] = value
     }
 

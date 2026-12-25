@@ -28,8 +28,10 @@ protocol ThemeServicing {
 protocol XcodePreferencesStoring {
     func string(forKey key: String) -> String?
     func integer(forKey key: String) -> Int?
+    func data(forKey key: String) -> Data?
     func setString(_ value: String, forKey key: String)
     func setInteger(_ value: Int, forKey key: String)
+    func setData(_ value: Data, forKey key: String)
     @discardableResult
     func synchronize() -> Bool
 }
@@ -65,8 +67,16 @@ final class CFPreferencesStore: XcodePreferencesStoring {
         return nil
     }
 
+    func data(forKey key: String) -> Data? {
+        CFPreferencesCopyAppValue(key as CFString, domain as CFString) as? Data
+    }
+
     func setString(_ value: String, forKey key: String) {
         CFPreferencesSetAppValue(key as CFString, value as CFPropertyList, domain as CFString)
+    }
+
+    func setData(_ value: Data, forKey key: String) {
+        CFPreferencesSetAppValue(key as CFString, value as CFData, domain as CFString)
     }
 
     func setInteger(_ value: Int, forKey key: String) {
@@ -265,16 +275,19 @@ final class ThemeService: ThemeServicing {
     }
 
     private func scanDirectory(_ directory: URL, isBuiltIn: Bool) -> [XcodeTheme] {
+        Self.themeFiles(in: directory, extensions: Self.themeExtensions).map { url in
+            XcodeTheme(fileURL: url, isBuiltIn: isBuiltIn)
+        }
+    }
+
+    private static func themeFiles(in directory: URL, extensions: Set<String>) -> [URL] {
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
         ) else { return [] }
 
-        return contents.compactMap { url in
-            guard Self.themeExtensions.contains(url.pathExtension.lowercased()) else { return nil }
-            return XcodeTheme(fileURL: url, isBuiltIn: isBuiltIn)
-        }
+        return contents.filter { extensions.contains($0.pathExtension.lowercased()) }
     }
 
     // MARK: - Defaults
@@ -314,5 +327,73 @@ final class ThemeService: ThemeServicing {
 
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Xcode 26+ themes
+/// Xcode 26 replaced the classic theme keys with `DVTWorkspaceThemeSettings`: JSON with a
+/// `light` and a `dark` slot. Xcode 27 neither reads nor maintains the classic keys, and
+/// applies a change to this one live, without the IDEAppearance nudge.
+extension ThemeService {
+    private static let workspaceThemeSettingsKey = "DVTWorkspaceThemeSettings"
+    private static let workspaceThemeExtensions: Set<String> = ["xcworkspacecolortheme"]
+
+    /// The Presets section of Xcode 27.3's theme picker, in its order. Xcode keeps these
+    /// names only inside its code, so they cannot be read from disk; a name missing here
+    /// still round-trips through `readWorkspaceSelection(isDark:)`.
+    static let workspacePresets = [
+        "Standard", "Sakura", "Ember", "Sunrise", "Midnight", "Neon Noir", "Cobalt", "Coral Reef", "Emerald"
+    ]
+
+    /// Presets in Xcode's order, then custom themes alphabetically.
+    func discoverWorkspaceThemes() -> [WorkspaceTheme] {
+        let presets = Self.workspacePresets.map { name in
+            WorkspaceTheme(displayName: name, selection: .preset(name), fileURL: nil)
+        }
+        let custom = Self.themeFiles(in: userThemeDirectory, extensions: Self.workspaceThemeExtensions)
+            .map { url in
+                let name = url.deletingPathExtension().lastPathComponent
+                return WorkspaceTheme(
+                    displayName: name,
+                    selection: .savedRecipe(WorkspaceThemeSelection.recipeID(forThemeNamed: name)),
+                    fileURL: url
+                )
+            }
+            .sorted(by: { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending })
+
+        return presets + custom
+    }
+
+    /// The theme in one slot, or nil when the slot is unset or holds a case this app does
+    /// not know, such as a classic theme.
+    func readWorkspaceSelection(isDark: Bool) -> WorkspaceThemeSelection? {
+        WorkspaceThemeSelection(slot: workspaceThemeSettings()[Self.workspaceSlotKey(isDark: isDark)])
+    }
+
+    /// Points one slot at the theme. The other slot and any keys Xcode adds later are kept.
+    func applyWorkspaceTheme(_ theme: WorkspaceTheme, isDark: Bool) {
+        var settings = workspaceThemeSettings()
+        settings[Self.workspaceSlotKey(isDark: isDark)] = theme.selection.slot
+
+        guard let data = try? JSONSerialization.data(withJSONObject: settings) else {
+            logger.error("Could not encode workspace theme settings")
+            return
+        }
+        preferences.setData(data, forKey: Self.workspaceThemeSettingsKey)
+        _ = preferences.synchronize()
+    }
+
+    private static func workspaceSlotKey(isDark: Bool) -> String {
+        isDark ? "dark" : "light"
+    }
+
+    /// The decoded settings, or an empty object when the key is missing or unreadable.
+    private func workspaceThemeSettings() -> [String: Any] {
+        guard let data = preferences.data(forKey: Self.workspaceThemeSettingsKey),
+              let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return [:]
+        }
+
+        return settings
     }
 }

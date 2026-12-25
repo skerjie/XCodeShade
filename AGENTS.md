@@ -32,7 +32,8 @@ swift scripts/generate-appicon.swift XCodeShade/Resources/Assets.xcassets/AppIco
 XCodeShade/Sources/
 ├── XCodeShadeApp.swift          # Entry point — MenuBarExtra(.menu)
 ├── Models/
-│   ├── XcodeTheme.swift         # Theme value type; id = source + file name
+│   ├── XcodeTheme.swift         # Classic theme value type; id = source + file name
+│   ├── WorkspaceTheme.swift     # Xcode 26+ theme + slot selection (preset / savedRecipe)
 │   └── ThemePalette.swift       # Parses .xccolortheme colors, draws the menu swatch
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
@@ -74,6 +75,24 @@ scripts/
 - `DVTFontAndColorCurrentTheme` — currently active theme (applied immediately).
 - `IDEAppearance` — Xcode appearance mode (`0` follow system, `1` light, `2` dark).
   Used only as a reload trigger: the value is nudged and immediately restored, never overwritten.
+
+### Xcode 26+ (`DVTWorkspaceThemeSettings`)
+
+Xcode 26 replaced the keys above with one Data value holding JSON. Xcode 27 neither
+reads nor maintains the classic keys (verified live on 27.3), and applies a change to this
+key immediately, with no `IDEAppearance` nudge.
+
+```json
+{"light":{"savedRecipe":{"_0":"B0B05CDA-…"}},"dark":{"preset":{"_0":"Sunrise"}}}
+```
+
+- `preset` — a built-in theme, stored under its name. The names live only in Xcode's code,
+  so `ThemeService.workspacePresets` hardcodes the Xcode 27.3 list.
+- `savedRecipe` — a custom `.xcworkspacecolortheme`; the id is UUIDv5 of the file name
+  without extension in namespace `B1FE9A0C-7E4D-4D5E-9C5F-1D7B2A0E63A1`.
+- `classicTheme` and any other case is preserved on write and read back as `nil`.
+- Writes replace one slot and keep everything else in the object.
+- Not wired into the coordinator or menu yet; that needs active-Xcode version detection.
 
 ### App domain
 
