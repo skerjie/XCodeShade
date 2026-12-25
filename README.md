@@ -40,7 +40,15 @@ Gatekeeper warning.
 
 ## How it works
 
-XCodeShade writes Xcode's own preferences in the `com.apple.dt.Xcode` domain:
+XCodeShade writes Xcode's own preferences in the `com.apple.dt.Xcode` domain. Which keys
+depends on the Xcode that `xcode-select` points at.
+
+Xcode 26 and later keep both slots in one JSON value, `DVTWorkspaceThemeSettings`, and
+apply a change to it immediately. The menu lists the built-in presets and your
+`.xcworkspacecolortheme` files. Classic `.xccolortheme` themes have to be imported in
+Xcode first (Settings → Appearance → Choose → Import…).
+
+Older Xcode versions use these keys:
 
 | Key | Meaning |
 | --- | --- |

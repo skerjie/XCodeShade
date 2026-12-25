@@ -48,14 +48,14 @@ struct ThemeMenuView: View {
                 themeSubmenu(title: "Built-in", themes: builtIn) { theme in
                     coordinator.selectTheme(theme)
                 } isChecked: { theme in
-                    activeThemeID == theme.fileName
+                    activeThemeID == theme.preferenceValue
                 }
             }
             if !custom.isEmpty {
                 themeSubmenu(title: "Custom", themes: custom) { theme in
                     coordinator.selectTheme(theme)
                 } isChecked: { theme in
-                    activeThemeID == theme.fileName
+                    activeThemeID == theme.preferenceValue
                 }
             }
         }
@@ -68,13 +68,13 @@ struct ThemeMenuView: View {
             themeSubmenu(title: "Light", themes: coordinator.availableThemes) { theme in
                 coordinator.setLightTheme(theme)
             } isChecked: { theme in
-                coordinator.lightThemeID == theme.fileName
+                coordinator.lightThemeID == theme.preferenceValue
             }
 
             themeSubmenu(title: "Dark", themes: coordinator.availableThemes) { theme in
                 coordinator.setDarkTheme(theme)
             } isChecked: { theme in
-                coordinator.darkThemeID == theme.fileName
+                coordinator.darkThemeID == theme.preferenceValue
             }
         }
     }

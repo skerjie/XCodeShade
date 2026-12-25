@@ -32,8 +32,8 @@ swift scripts/generate-appicon.swift XCodeShade/Resources/Assets.xcassets/AppIco
 XCodeShade/Sources/
 ├── XCodeShadeApp.swift          # Entry point — MenuBarExtra(.menu)
 ├── Models/
-│   ├── XcodeTheme.swift         # Classic theme value type; id = source + file name
-│   ├── WorkspaceTheme.swift     # Xcode 26+ theme + slot selection (preset / savedRecipe)
+│   ├── XcodeTheme.swift         # Menu row for either theme system; id = source + preferenceValue
+│   ├── WorkspaceTheme.swift     # Xcode 26+ slot selection (preset / savedRecipe)
 │   └── ThemePalette.swift       # Parses .xccolortheme colors, draws the menu swatch
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
@@ -54,14 +54,23 @@ scripts/
 
 ## Runtime Model
 
-- `ThemeService` discovers themes from:
+- `ThemeService` picks the theme system from the active Xcode's
+  `CFBundleShortVersionString`, read from the `Info.plist` next to `xcode-select -p`
+  (the newest installed Xcode when that points at the Command Line Tools). 26 or newer
+  uses `DVTWorkspaceThemeSettings`; older or unknown uses the classic keys. Only the
+  active Xcode's system is written: Xcode 26+ ignores the classic keys, and an older Xcode
+  ignores the new one. The coordinator and the menu do not know which system is in use.
+- Classic mode discovers themes from:
   - Xcode built-in directories: the active Xcode from `xcode-select -p`, then every Xcode
     LaunchServices knows about (`NSWorkspace.urlsForApplications`), so Xcodes.app installs
     outside `/Applications` are covered. The `xcode-select` result is cached for 60s, so
     repeated discovery does not respawn the process; the TTL is what lets `xcode-select -s`
     be picked up without restarting the app.
   - user themes (`~/Library/Developer/Xcode/UserData/FontAndColorThemes`)
-- Theme identifiers are file names with extension, e.g. `Default (Dark).xccolortheme`.
+- Xcode 26+ mode lists the hardcoded presets, then `.xcworkspacecolortheme` files from the
+  same user directory. Classic `.xccolortheme` files are not listed there, as in Xcode.
+- `XcodeTheme.preferenceValue` is what a slot holds: a classic file name with extension
+  (`Default (Dark).xccolortheme`), a preset name (`Sunrise`) or a saved recipe UUID.
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
 - `ThemeCoordinator` subscribes to `AppearanceMonitor.$isDarkMode`; when system appearance changes, it reapplies the configured slot (light/dark) for current appearance.
 - Reload/apply path uses unified logging (`Logger`) and has menu diagnostics output.
@@ -92,7 +101,6 @@ key immediately, with no `IDEAppearance` nudge.
   without extension in namespace `B1FE9A0C-7E4D-4D5E-9C5F-1D7B2A0E63A1`.
 - `classicTheme` and any other case is preserved on write and read back as `nil`.
 - Writes replace one slot and keep everything else in the object.
-- Not wired into the coordinator or menu yet; that needs active-Xcode version detection.
 
 ### App domain
 
@@ -126,8 +134,8 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 1. `readThemeID(isDark:)` returns the raw slot value and **must not** fall back to
    `DVTFontAndColorCurrentTheme`. The coordinator writes that value back to disk, so a
    fallback would copy the light theme into the dark slot (and vice versa) permanently.
-2. `XcodeTheme.id` (`builtin:`/`user:` + file name) identifies a menu row; `fileName` is
-   what goes into Xcode preferences. A user theme is often a copy of a built-in one and
+2. `XcodeTheme.id` (`builtin:`/`user:` + `preferenceValue`) identifies a menu row;
+   `preferenceValue` is what goes into Xcode preferences. A user theme is often a copy of a built-in one and
    shares its file name, so the two are not interchangeable.
 3. `reloadXcodeTheme()` restores the original `IDEAppearance` value. A user who pinned
    Xcode to Light or Dark keeps that choice.

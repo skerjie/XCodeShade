@@ -7,13 +7,17 @@ struct XcodePreferencesDiagnostics {
     let darkThemeID: String?
     let activeThemeID: String?
     let ideAppearance: Int?
+    var xcodeVersion: String?
+    var workspaceThemeSettings: String?
 
     var formatted: String {
         [
+            "Xcode=\(xcodeVersion ?? "nil")",
             "XCFontAndColorCurrentTheme=\(lightThemeID ?? "nil")",
             "XCFontAndColorCurrentDarkTheme=\(darkThemeID ?? "nil")",
             "DVTFontAndColorCurrentTheme=\(activeThemeID ?? "nil")",
-            "IDEAppearance=\(ideAppearance.map(String.init) ?? "nil")"
+            "IDEAppearance=\(ideAppearance.map(String.init) ?? "nil")",
+            "DVTWorkspaceThemeSettings=\(workspaceThemeSettings ?? "nil")"
         ].joined(separator: ", ")
     }
 }
@@ -139,19 +143,24 @@ final class ThemeService: ThemeServicing {
 
     // MARK: - Theme Discovery
 
+    /// Themes of the system the active Xcode uses: Xcode 26+ themes or classic ones.
+    func discoverThemes() -> [XcodeTheme] {
+        usesWorkspaceThemes() ? discoverWorkspaceThemes() : discoverClassicThemes()
+    }
+
     /// Returns all available themes sorted: built-in first, then user-defined, alphabetically.
     ///
     /// Every installed Xcode ships the same set of built-in theme names, so those are
     /// deduplicated by file name; the active Xcode is scanned first and wins. User themes
     /// are not deduplicated against them: a user copy of a built-in theme keeps the same
     /// file name but is a separate row (see `XcodeTheme.id`).
-    func discoverThemes() -> [XcodeTheme] {
+    private func discoverClassicThemes() -> [XcodeTheme] {
         var themes: [XcodeTheme] = []
         var seenBuiltIns: Set<String> = []
 
         for directory in systemThemeDirectories() {
             for theme in scanDirectory(directory, isBuiltIn: true)
-            where seenBuiltIns.insert(theme.fileName).inserted {
+            where seenBuiltIns.insert(theme.preferenceValue).inserted {
                 themes.append(theme)
             }
         }
@@ -171,7 +180,11 @@ final class ThemeService: ThemeServicing {
     /// Deliberately does not fall back to `activeKey`: callers write this value back into
     /// the slot, so a fallback would copy the light theme into the dark slot and vice versa.
     func readThemeID(isDark: Bool) -> String? {
-        preferences.string(forKey: isDark ? Self.darkKey : Self.lightKey)
+        if usesWorkspaceThemes() {
+            return readWorkspaceSelection(isDark: isDark)?.preferenceValue
+        }
+
+        return preferences.string(forKey: isDark ? Self.darkKey : Self.lightKey)
     }
 
     func diagnosticsSnapshot() -> XcodePreferencesDiagnostics {
@@ -179,20 +192,32 @@ final class ThemeService: ThemeServicing {
             lightThemeID: preferences.string(forKey: Self.lightKey),
             darkThemeID: preferences.string(forKey: Self.darkKey),
             activeThemeID: preferences.string(forKey: Self.activeKey),
-            ideAppearance: preferences.integer(forKey: Self.ideAppearanceKey)
+            ideAppearance: preferences.integer(forKey: Self.ideAppearanceKey),
+            xcodeVersion: activeXcodeVersion(),
+            workspaceThemeSettings: preferences.data(forKey: Self.workspaceThemeSettingsKey)
+                .map { String(decoding: $0, as: UTF8.self) }
         )
     }
 
     // MARK: - Apply Theme
 
-    /// Writes the theme into the light or dark slot and forces Xcode to reload it live.
+    /// Writes the theme into the light or dark slot of the system the active Xcode uses.
     func applyTheme(_ theme: XcodeTheme, isDark: Bool) {
+        if usesWorkspaceThemes() {
+            applyWorkspaceTheme(theme, isDark: isDark)
+        } else {
+            applyClassicTheme(theme, isDark: isDark)
+        }
+    }
+
+    /// Writes the theme into the classic light or dark slot and forces Xcode to reload it live.
+    private func applyClassicTheme(_ theme: XcodeTheme, isDark: Bool) {
         let key = isDark ? Self.darkKey : Self.lightKey
 
-        logger.debug("Apply theme \(theme.fileName, privacy: .public) to \(isDark ? "dark" : "light", privacy: .public) slot")
+        logger.debug("Apply theme \(theme.preferenceValue, privacy: .public) to \(isDark ? "dark" : "light", privacy: .public) slot")
 
-        preferences.setString(theme.fileName, forKey: key)
-        preferences.setString(theme.fileName, forKey: Self.activeKey)
+        preferences.setString(theme.preferenceValue, forKey: key)
+        preferences.setString(theme.preferenceValue, forKey: Self.activeKey)
         _ = preferences.synchronize()
 
         reloadXcodeTheme()
@@ -337,6 +362,8 @@ final class ThemeService: ThemeServicing {
 extension ThemeService {
     private static let workspaceThemeSettingsKey = "DVTWorkspaceThemeSettings"
     private static let workspaceThemeExtensions: Set<String> = ["xcworkspacecolortheme"]
+    /// The first major version that uses `DVTWorkspaceThemeSettings`.
+    private static let firstWorkspaceThemesVersion = 26
 
     /// The Presets section of Xcode 27.3's theme picker, in its order. Xcode keeps these
     /// names only inside its code, so they cannot be read from disk; a name missing here
@@ -346,14 +373,23 @@ extension ThemeService {
     ]
 
     /// Presets in Xcode's order, then custom themes alphabetically.
-    func discoverWorkspaceThemes() -> [WorkspaceTheme] {
-        let presets = Self.workspacePresets.map { name in
-            WorkspaceTheme(displayName: name, selection: .preset(name), fileURL: nil)
+    ///
+    /// A preset a slot points at but the hardcoded list lacks (one a newer Xcode added) is
+    /// appended, so it shows up and is not reported as missing.
+    func discoverWorkspaceThemes() -> [XcodeTheme] {
+        var presetNames = Self.workspacePresets
+        for isDark in [false, true] {
+            if case .preset(let name) = readWorkspaceSelection(isDark: isDark), !presetNames.contains(name) {
+                presetNames.append(name)
+            }
+        }
+        let presets = presetNames.map { name in
+            XcodeTheme(displayName: name, selection: .preset(name), fileURL: nil)
         }
         let custom = Self.themeFiles(in: userThemeDirectory, extensions: Self.workspaceThemeExtensions)
             .map { url in
                 let name = url.deletingPathExtension().lastPathComponent
-                return WorkspaceTheme(
+                return XcodeTheme(
                     displayName: name,
                     selection: .savedRecipe(WorkspaceThemeSelection.recipeID(forThemeNamed: name)),
                     fileURL: url
@@ -371,9 +407,10 @@ extension ThemeService {
     }
 
     /// Points one slot at the theme. The other slot and any keys Xcode adds later are kept.
-    func applyWorkspaceTheme(_ theme: WorkspaceTheme, isDark: Bool) {
+    func applyWorkspaceTheme(_ theme: XcodeTheme, isDark: Bool) {
         var settings = workspaceThemeSettings()
-        settings[Self.workspaceSlotKey(isDark: isDark)] = theme.selection.slot
+        let selection = WorkspaceThemeSelection(preferenceValue: theme.preferenceValue)
+        settings[Self.workspaceSlotKey(isDark: isDark)] = selection.slot
 
         guard let data = try? JSONSerialization.data(withJSONObject: settings) else {
             logger.error("Could not encode workspace theme settings")
@@ -381,6 +418,41 @@ extension ThemeService {
         }
         preferences.setData(data, forKey: Self.workspaceThemeSettingsKey)
         _ = preferences.synchronize()
+    }
+
+    /// Whether the active Xcode reads `DVTWorkspaceThemeSettings` instead of the classic keys.
+    func usesWorkspaceThemes() -> Bool {
+        guard let major = activeXcodeVersion()?.split(separator: ".").first.flatMap({ Int($0) }) else {
+            return false
+        }
+
+        return major >= Self.firstWorkspaceThemesVersion
+    }
+
+    /// Version of the Xcode `xcode-select` points at. When it points at the Command Line
+    /// Tools instead, the newest installed Xcode stands in, since that is the one in use.
+    private func activeXcodeVersion() -> String? {
+        if let developerDirectory = developerDirectory(),
+           let version = Self.xcodeVersion(atDeveloperDirectory: URL(fileURLWithPath: developerDirectory)) {
+            return version
+        }
+
+        return installedXcodes()
+            .compactMap { Self.bundleVersion(ofApp: $0) }
+            .max(by: { UpdateChecker.isNewer($1, than: $0) })
+    }
+
+    /// `xcode-select -p` gives Xcode.app/Contents/Developer.
+    private static func xcodeVersion(atDeveloperDirectory directory: URL) -> String? {
+        bundleVersion(ofApp: directory.deletingLastPathComponent().deletingLastPathComponent())
+    }
+
+    /// Read from Info.plist directly: `Bundle(url:)` caches per path, and an Xcode updated
+    /// in place keeps its path.
+    private static func bundleVersion(ofApp app: URL) -> String? {
+        let infoPlist = app.appendingPathComponent("Contents/Info.plist")
+
+        return NSDictionary(contentsOf: infoPlist)?["CFBundleShortVersionString"] as? String
     }
 
     private static func workspaceSlotKey(isDark: Bool) -> String {

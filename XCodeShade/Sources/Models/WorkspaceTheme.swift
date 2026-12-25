@@ -24,6 +24,16 @@ enum WorkspaceThemeSelection: Hashable {
         )
     }
 
+    /// Reads back `preferenceValue`. A preset name is never a UUID, so the two cases
+    /// cannot be confused.
+    init(preferenceValue: String) {
+        if let id = UUID(uuidString: preferenceValue) {
+            self = .savedRecipe(id)
+        } else {
+            self = .preset(preferenceValue)
+        }
+    }
+
     init?(slot: Any?) {
         guard let slot = slot as? [String: Any] else { return nil }
 
@@ -34,6 +44,16 @@ enum WorkspaceThemeSelection: Hashable {
             self = .savedRecipe(id)
         } else {
             return nil
+        }
+    }
+
+    /// The string the coordinator keeps for a slot and compares menu rows against.
+    var preferenceValue: String {
+        switch self {
+        case .preset(let name):
+            name
+        case .savedRecipe(let id):
+            id.uuidString
         }
     }
 
@@ -57,15 +77,4 @@ enum WorkspaceThemeSelection: Hashable {
 
         return bytes.withUnsafeBytes { UUID(uuid: $0.load(as: uuid_t.self)) }
     }
-}
-
-// MARK: - WorkspaceTheme
-/// A theme as Xcode 26+ lists it in Settings → Appearance → Choose.
-struct WorkspaceTheme: Identifiable, Hashable {
-    let displayName: String
-    let selection: WorkspaceThemeSelection
-    /// The `.xcworkspacecolortheme` file of a custom theme; presets ship inside Xcode.
-    let fileURL: URL?
-
-    var id: WorkspaceThemeSelection { selection }
 }

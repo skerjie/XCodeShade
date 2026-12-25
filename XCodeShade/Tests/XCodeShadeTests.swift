@@ -42,7 +42,7 @@ struct ThemeCoordinatorTests {
         coordinator.selectTheme(theme)
 
         #expect(service.appliedThemes.count == 1)
-        #expect(service.appliedThemes[0].fileName == theme.fileName)
+        #expect(service.appliedThemes[0].preferenceValue == theme.preferenceValue)
         #expect(service.appliedThemes[0].isDark == true)
     }
 
@@ -52,8 +52,8 @@ struct ThemeCoordinatorTests {
 
         let service = MockThemeService(
             availableThemes: [light, dark],
-            lightThemeID: light.fileName,
-            darkThemeID: dark.fileName
+            lightThemeID: light.preferenceValue,
+            darkThemeID: dark.preferenceValue
         )
         let appearance = MockAppearanceMonitor(isDarkMode: false)
         let coordinator = makeCoordinator(service, appearance)
@@ -63,14 +63,14 @@ struct ThemeCoordinatorTests {
         try await waitForDebounce()
 
         #expect(service.appliedThemes.count == 1)
-        #expect(service.appliedThemes.first?.fileName == dark.fileName)
+        #expect(service.appliedThemes.first?.preferenceValue == dark.preferenceValue)
         #expect(service.appliedThemes.first?.isDark == true)
         #expect(coordinator.isDarkMode == true)
     }
 
     @Test func launch_appliesConfiguredThemeExactlyOnce() {
         let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
-        let service = MockThemeService(availableThemes: [light], lightThemeID: light.fileName)
+        let service = MockThemeService(availableThemes: [light], lightThemeID: light.preferenceValue)
 
         _ = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: false))
 
@@ -80,7 +80,7 @@ struct ThemeCoordinatorTests {
     @Test func emptySlot_isNeverFilledFromTheOtherSlot() {
         let light = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Light.xccolortheme"), isBuiltIn: false)
         // Light configured, dark never set, system is in dark mode.
-        let service = MockThemeService(availableThemes: [light], lightThemeID: light.fileName)
+        let service = MockThemeService(availableThemes: [light], lightThemeID: light.preferenceValue)
 
         let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: true))
 
@@ -93,8 +93,8 @@ struct ThemeCoordinatorTests {
         let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dark.xccolortheme"), isBuiltIn: false)
         let service = MockThemeService(
             availableThemes: [light, dark],
-            lightThemeID: light.fileName,
-            darkThemeID: dark.fileName
+            lightThemeID: light.preferenceValue,
+            darkThemeID: dark.preferenceValue
         )
         let appearance = MockAppearanceMonitor(isDarkMode: false)
         // Long enough that the whole burst below lands inside one debounce window.
@@ -116,8 +116,8 @@ struct ThemeCoordinatorTests {
         let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dusk.xccolortheme"), isBuiltIn: false)
         let service = MockThemeService(
             availableThemes: [light, dark],
-            lightThemeID: light.fileName,
-            darkThemeID: dark.fileName
+            lightThemeID: light.preferenceValue,
+            darkThemeID: dark.preferenceValue
         )
         let appearance = MockAppearanceMonitor(isDarkMode: false)
         let coordinator = makeCoordinator(service, appearance, applyDelay: .milliseconds(50))
@@ -135,8 +135,8 @@ struct ThemeCoordinatorTests {
         let dark = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dusk.xccolortheme"), isBuiltIn: true)
         let service = MockThemeService(
             availableThemes: [light, dark],
-            lightThemeID: light.fileName,
-            darkThemeID: dark.fileName
+            lightThemeID: light.preferenceValue,
+            darkThemeID: dark.preferenceValue
         )
         let appearance = MockAppearanceMonitor(isDarkMode: false)
         let coordinator = makeCoordinator(service, appearance)
@@ -298,7 +298,7 @@ struct XcodeThemeTests {
             isBuiltIn: false
         )
 
-        #expect(builtIn.fileName == userCopy.fileName)
+        #expect(builtIn.preferenceValue == userCopy.preferenceValue)
         #expect(builtIn.id != userCopy.id)
     }
 }
@@ -373,10 +373,12 @@ struct XcodePreferencesDiagnosticsTests {
             ideAppearance: 2
         )
 
-        #expect(diagnostics.formatted == "XCFontAndColorCurrentTheme=Light.xccolortheme, "
+        #expect(diagnostics.formatted == "Xcode=nil, "
+            + "XCFontAndColorCurrentTheme=Light.xccolortheme, "
             + "XCFontAndColorCurrentDarkTheme=nil, "
             + "DVTFontAndColorCurrentTheme=Light.xccolortheme, "
-            + "IDEAppearance=2")
+            + "IDEAppearance=2, "
+            + "DVTWorkspaceThemeSettings=nil")
     }
 }
 
@@ -408,12 +410,50 @@ struct ThemeServiceTests {
         return url
     }
 
-    private func makeFakeXcode(at app: URL, themes: [String]) throws {
+    /// A fake Xcode without a version has no Info.plist, which keeps the service classic.
+    private func makeFakeXcode(at app: URL, themes: [String], version: String? = nil) throws {
         try makeThemeFiles(
             in: app
                 .appendingPathComponent("Contents/SharedFrameworks/DVTUserInterfaceKit.framework")
                 .appendingPathComponent("Versions/A/Resources/FontAndColorThemes"),
             named: themes
+        )
+        guard let version else { return }
+
+        let infoPlist = try PropertyListSerialization.data(
+            fromPropertyList: ["CFBundleShortVersionString": version],
+            format: .xml,
+            options: 0
+        )
+        try infoPlist.write(to: app.appendingPathComponent("Contents/Info.plist"))
+    }
+
+    /// A service whose `xcode-select` points at a fake Xcode of the given version.
+    private func makeService(
+        activeXcodeVersion version: String,
+        root: URL,
+        store: MockPreferencesStore = MockPreferencesStore()
+    ) throws -> ThemeService {
+        let app = root.appendingPathComponent("Xcode.app")
+        try makeFakeXcode(at: app, themes: ["Nord.xccolortheme"], version: version)
+
+        return ThemeService(
+            preferences: store,
+            isXcodeRunning: { true },
+            readDeveloperDirectory: { app.appendingPathComponent("Contents/Developer").path },
+            installedXcodes: { [] },
+            userThemeDirectory: root.appendingPathComponent("UserThemes")
+        )
+    }
+
+    /// No Xcode version can be found, so the service uses the classic keys.
+    private func makeClassicService(_ store: MockPreferencesStore, isXcodeRunning: Bool) -> ThemeService {
+        ThemeService(
+            preferences: store,
+            isXcodeRunning: { isXcodeRunning },
+            readDeveloperDirectory: { nil },
+            installedXcodes: { [] },
+            userThemeDirectory: URL(fileURLWithPath: "/nonexistent-XCodeShadeTests")
         )
     }
 
@@ -422,7 +462,7 @@ struct ThemeServiceTests {
             "DVTFontAndColorCurrentTheme": "Active.xccolortheme",
             "XCFontAndColorCurrentTheme": "Light.xccolortheme"
         ])
-        let service = ThemeService(preferences: store, isXcodeRunning: { false })
+        let service = makeClassicService(store, isXcodeRunning: false)
 
         #expect(service.readThemeID(isDark: false) == "Light.xccolortheme")
         #expect(service.readThemeID(isDark: true) == nil)
@@ -430,13 +470,13 @@ struct ThemeServiceTests {
 
     @Test func applyTheme_writesSlotAndActiveKeys() {
         let store = MockPreferencesStore(values: ["IDEAppearance": 0])
-        let service = ThemeService(preferences: store, isXcodeRunning: { true })
+        let service = makeClassicService(store, isXcodeRunning: true)
         let theme = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Solarized.xccolortheme"), isBuiltIn: false)
 
         service.applyTheme(theme, isDark: true)
 
-        #expect(store.string(forKey: "XCFontAndColorCurrentDarkTheme") == theme.fileName)
-        #expect(store.string(forKey: "DVTFontAndColorCurrentTheme") == theme.fileName)
+        #expect(store.string(forKey: "XCFontAndColorCurrentDarkTheme") == theme.preferenceValue)
+        #expect(store.string(forKey: "DVTFontAndColorCurrentTheme") == theme.preferenceValue)
         #expect(store.integerWriteHistory == [1, 0])
         #expect(store.synchronizeCallCount >= 2)
     }
@@ -444,7 +484,7 @@ struct ThemeServiceTests {
     @Test func applyTheme_restoresPinnedIDEAppearance() {
         // 2 == Xcode pinned to Dark by the user; the reload nudge must not erase it.
         let store = MockPreferencesStore(values: ["IDEAppearance": 2])
-        let service = ThemeService(preferences: store, isXcodeRunning: { true })
+        let service = makeClassicService(store, isXcodeRunning: true)
         let theme = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Solarized.xccolortheme"), isBuiltIn: false)
 
         service.applyTheme(theme, isDark: true)
@@ -455,12 +495,12 @@ struct ThemeServiceTests {
 
     @Test func applyTheme_skipsReloadWhenXcodeIsNotRunning() {
         let store = MockPreferencesStore(values: ["IDEAppearance": 0])
-        let service = ThemeService(preferences: store, isXcodeRunning: { false })
+        let service = makeClassicService(store, isXcodeRunning: false)
         let theme = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Solarized.xccolortheme"), isBuiltIn: false)
 
         service.applyTheme(theme, isDark: false)
 
-        #expect(store.string(forKey: "XCFontAndColorCurrentTheme") == theme.fileName)
+        #expect(store.string(forKey: "XCFontAndColorCurrentTheme") == theme.preferenceValue)
         #expect(store.integerWriteHistory.isEmpty)
     }
 
@@ -471,8 +511,9 @@ struct ThemeServiceTests {
             isXcodeRunning: { false },
             readDeveloperDirectory: {
                 lookups += 1
-                return "/Applications/Xcode.app/Contents/Developer"
-            }
+                return "/Nowhere/Xcode.app/Contents/Developer"
+            },
+            installedXcodes: { [] }
         )
 
         _ = service.discoverThemes()
@@ -489,15 +530,17 @@ struct ThemeServiceTests {
             isXcodeRunning: { false },
             readDeveloperDirectory: {
                 lookups += 1
-                return "/Applications/Xcode.app/Contents/Developer"
+                return "/Nowhere/Xcode.app/Contents/Developer"
             },
-            developerDirectoryTTL: 0
+            developerDirectoryTTL: 0,
+            installedXcodes: { [] }
         )
 
         _ = service.discoverThemes()
+        let lookupsAfterFirstScan = lookups
         _ = service.discoverThemes()
 
-        #expect(lookups == 2)
+        #expect(lookups > lookupsAfterFirstScan)
     }
 
     @Test func discoverThemes_findsAnXcodeOutsideApplications() throws {
@@ -603,7 +646,8 @@ struct ThemeServiceTests {
 
         #expect(themes.map(\.displayName) == ThemeService.workspacePresets + ["aurora", "skrj Light"])
         let custom = try #require(themes.last)
-        #expect(custom.selection == .savedRecipe(WorkspaceThemeSelection.recipeID(forThemeNamed: "skrj Light")))
+        #expect(custom.preferenceValue == WorkspaceThemeSelection.recipeID(forThemeNamed: "skrj Light").uuidString)
+        #expect(!custom.isBuiltIn)
         #expect(custom.fileURL?.lastPathComponent == "skrj Light.xcworkspacecolortheme")
     }
 
@@ -615,13 +659,102 @@ struct ThemeServiceTests {
             readDeveloperDirectory: {
                 lookups += 1
                 return nil
-            }
+            },
+            installedXcodes: { [] }
         )
 
         _ = service.discoverThemes()
         _ = service.discoverThemes()
 
         #expect(lookups == 1)
+    }
+
+    @Test func discoverThemes_listsXcode26ThemesWhenTheActiveXcodeUsesThem() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try makeThemeFiles(
+            in: root.appendingPathComponent("UserThemes"),
+            named: ["skrj Light.xcworkspacecolortheme", "Classic.xccolortheme"]
+        )
+
+        let names = try makeService(activeXcodeVersion: "27.3", root: root).discoverThemes().map(\.displayName)
+
+        #expect(names == ThemeService.workspacePresets + ["skrj Light"])
+    }
+
+    @Test func discoverThemes_staysClassicBeforeXcode26() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try makeThemeFiles(
+            in: root.appendingPathComponent("UserThemes"),
+            named: ["skrj Light.xcworkspacecolortheme", "Classic.xccolortheme"]
+        )
+
+        let names = try makeService(activeXcodeVersion: "16.4", root: root).discoverThemes().map(\.displayName)
+
+        #expect(names == ["Nord", "Classic"])
+    }
+
+    @Test func usesWorkspaceThemes_fallsBackToTheNewestInstalledXcode() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let old = root.appendingPathComponent("Xcode-16.app")
+        let new = root.appendingPathComponent("Xcode-27.app")
+        try makeFakeXcode(at: old, themes: [], version: "16.4")
+        try makeFakeXcode(at: new, themes: [], version: "27.3")
+        // `xcode-select` pointing at the Command Line Tools has no Xcode version to read.
+        func service(installed: [URL]) -> ThemeService {
+            ThemeService(
+                preferences: MockPreferencesStore(),
+                isXcodeRunning: { false },
+                readDeveloperDirectory: { "/Library/Developer/CommandLineTools" },
+                installedXcodes: { installed }
+            )
+        }
+
+        #expect(service(installed: [old, new]).usesWorkspaceThemes())
+        #expect(!service(installed: [old]).usesWorkspaceThemes())
+        #expect(!service(installed: []).usesWorkspaceThemes())
+    }
+
+    @Test func applyTheme_onXcode26WritesOnlyTheWorkspaceSettings() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = MockPreferencesStore(values: ["IDEAppearance": 0])
+        let service = try makeService(activeXcodeVersion: "27.3", root: root, store: store)
+        let theme = XcodeTheme(displayName: "Ember", selection: .preset("Ember"), fileURL: nil)
+
+        service.applyTheme(theme, isDark: true)
+
+        #expect(service.readThemeID(isDark: true) == "Ember")
+        #expect(service.readThemeID(isDark: false) == nil)
+        #expect(store.string(forKey: "XCFontAndColorCurrentDarkTheme") == nil)
+        #expect(store.string(forKey: "DVTFontAndColorCurrentTheme") == nil)
+        #expect(store.integerWriteHistory.isEmpty)
+    }
+
+    @Test func discoverWorkspaceThemes_addsAPresetASlotUsesButTheListLacks() throws {
+        let settings = try JSONSerialization.data(withJSONObject: ["dark": ["preset": ["_0": "Aurora"]]])
+        let store = MockPreferencesStore(values: ["DVTWorkspaceThemeSettings": settings])
+
+        let themes = makeClassicService(store, isXcodeRunning: false).discoverWorkspaceThemes()
+
+        #expect(themes.map(\.displayName) == ThemeService.workspacePresets + ["Aurora"])
+        #expect(themes.filter(\.isBuiltIn).count == themes.count)
+    }
+
+    @Test func diagnosticsSnapshot_reportsTheXcodeVersionAndWorkspaceSettings() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = #"{"dark":{"preset":{"_0":"Ember"}}}"#
+        let store = MockPreferencesStore(values: ["DVTWorkspaceThemeSettings": Data(settings.utf8)])
+
+        let formatted = try makeService(activeXcodeVersion: "27.3", root: root, store: store)
+            .diagnosticsSnapshot()
+            .formatted
+
+        #expect(formatted.contains("Xcode=27.3"))
+        #expect(formatted.contains("DVTWorkspaceThemeSettings=\(settings)"))
     }
 }
 
@@ -679,7 +812,7 @@ struct WorkspaceThemeTests {
             ])
         ])
         let service = ThemeService(preferences: store, isXcodeRunning: { true })
-        let theme = WorkspaceTheme(displayName: "Sunrise", selection: .preset("Sunrise"), fileURL: nil)
+        let theme = XcodeTheme(displayName: "Sunrise", selection: .preset("Sunrise"), fileURL: nil)
 
         service.applyWorkspaceTheme(theme, isDark: true)
 
@@ -693,7 +826,7 @@ struct WorkspaceThemeTests {
         let store = MockPreferencesStore(values: ["IDEAppearance": 0])
         let service = ThemeService(preferences: store, isXcodeRunning: { true })
         let id = WorkspaceThemeSelection.recipeID(forThemeNamed: "skrj Light")
-        let theme = WorkspaceTheme(displayName: "skrj Light", selection: .savedRecipe(id), fileURL: nil)
+        let theme = XcodeTheme(displayName: "skrj Light", selection: .savedRecipe(id), fileURL: nil)
 
         service.applyWorkspaceTheme(theme, isDark: false)
 
@@ -748,7 +881,7 @@ private final class MockThemeService: ThemeServicing {
     )
 
     struct AppliedTheme {
-        let fileName: String
+        let preferenceValue: String
         let isDark: Bool
     }
 
@@ -773,7 +906,7 @@ private final class MockThemeService: ThemeServicing {
     }
 
     func applyTheme(_ theme: XcodeTheme, isDark: Bool) {
-        appliedThemes.append(AppliedTheme(fileName: theme.fileName, isDark: isDark))
+        appliedThemes.append(AppliedTheme(preferenceValue: theme.preferenceValue, isDark: isDark))
     }
 
     func diagnosticsSnapshot() -> XcodePreferencesDiagnostics {

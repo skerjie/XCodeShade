@@ -66,8 +66,8 @@ final class ThemeCoordinator: ObservableObject {
     /// Falls back to the raw file name when the configured theme is gone from disk, so the
     /// menu names what is missing instead of going blank.
     var activeThemeName: String? {
-        guard let fileName = isDarkMode ? darkThemeID : lightThemeID else { return nil }
-        return availableThemes.first(where: { $0.fileName == fileName })?.displayName ?? fileName
+        guard let preferenceValue = isDarkMode ? darkThemeID : lightThemeID else { return nil }
+        return availableThemes.first(where: { $0.preferenceValue == preferenceValue })?.displayName ?? preferenceValue
     }
 
     // MARK: - Public Actions
@@ -111,7 +111,9 @@ final class ThemeCoordinator: ObservableObject {
         launchesAtLogin = SMAppService.mainApp.status == .enabled
         availableThemes = themeService.discoverThemes()
         swatches = Dictionary(uniqueKeysWithValues: availableThemes.compactMap { theme in
-            ThemePalette(contentsOf: theme.fileURL).map { (theme.id, $0.swatch()) }
+            guard let fileURL = theme.fileURL else { return nil }
+
+            return ThemePalette(contentsOf: fileURL).map { (theme.id, $0.swatch()) }
         })
         lightThemeID = themeService.readThemeID(isDark: false)
         darkThemeID = themeService.readThemeID(isDark: true)
@@ -132,7 +134,7 @@ final class ThemeCoordinator: ObservableObject {
 
     private func apply(_ theme: XcodeTheme, isDark: Bool) {
         themeService.applyTheme(theme, isDark: isDark)
-        if isDark { darkThemeID = theme.fileName } else { lightThemeID = theme.fileName }
+        if isDark { darkThemeID = theme.preferenceValue } else { lightThemeID = theme.preferenceValue }
         statusMessage = nil
     }
 
@@ -180,7 +182,7 @@ final class ThemeCoordinator: ObservableObject {
             return
         }
 
-        guard let theme = availableThemes.first(where: { $0.fileName == themeID }) else {
+        guard let theme = availableThemes.first(where: { $0.preferenceValue == themeID }) else {
             logger.error("Configured theme \(themeID, privacy: .public) is missing on disk")
             statusMessage = "Theme “\(themeID)” is missing on disk"
             return
