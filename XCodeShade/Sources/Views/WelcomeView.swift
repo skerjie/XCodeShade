@@ -59,10 +59,15 @@ enum WelcomeWindow {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: WelcomeView(coordinator: coordinator, done: { close() }))
+        let hostingView = NSHostingView(rootView: WelcomeView(coordinator: coordinator, done: { close() }))
+        window.contentView = hostingView
+        // Size first: centering a zero-sized window pins its corner to the screen center.
+        window.setContentSize(hostingView.fittingSize)
         window.center()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // Activation is cooperative on macOS 14+, so an agent app may not come forward on its own.
+        window.orderFrontRegardless()
+        window.makeKey()
+        NSApp.activate()
         self.window = window
         UserDefaults.standard.set(true, forKey: didShowKey)
     }
