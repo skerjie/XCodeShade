@@ -22,6 +22,13 @@ struct XcodePreferencesDiagnostics {
     }
 }
 
+/// Xcode's own Appearance setting (`IDEAppearance`).
+enum XcodeAppearance {
+    case system
+    case light
+    case dark
+}
+
 protocol ThemeServicing {
     /// True when Xcode itself switches between the light and dark slot on a system
     /// appearance change, so nothing has to be rewritten then.
@@ -30,6 +37,12 @@ protocol ThemeServicing {
     func readThemeID(isDark: Bool) -> String?
     func applyTheme(_ theme: XcodeTheme, isDark: Bool)
     func diagnosticsSnapshot() -> XcodePreferencesDiagnostics
+    /// Version of the Xcode whose theme system is in use, e.g. "27.3".
+    func xcodeVersion() -> String?
+    /// Light or Dark when the user pinned Xcode, which then ignores the system appearance.
+    func xcodeAppearance() -> XcodeAppearance
+    /// Classic theme files an Xcode 26+ does not list until they are imported; 0 before 26.
+    func hiddenClassicThemeCount() -> Int
 }
 
 protocol XcodePreferencesStoring {
@@ -196,10 +209,21 @@ final class ThemeService: ThemeServicing {
             darkThemeID: preferences.string(forKey: Self.darkKey),
             activeThemeID: preferences.string(forKey: Self.activeKey),
             ideAppearance: preferences.integer(forKey: Self.ideAppearanceKey),
-            xcodeVersion: activeXcodeVersion(),
+            xcodeVersion: xcodeVersion(),
             workspaceThemeSettings: preferences.data(forKey: Self.workspaceThemeSettingsKey)
                 .map { String(decoding: $0, as: UTF8.self) }
         )
+    }
+
+    func xcodeAppearance() -> XcodeAppearance {
+        switch preferences.integer(forKey: Self.ideAppearanceKey) {
+        case 1:
+            .light
+        case 2:
+            .dark
+        default:
+            .system
+        }
     }
 
     // MARK: - Apply Theme
@@ -403,6 +427,12 @@ extension ThemeService {
         return presets + custom
     }
 
+    func hiddenClassicThemeCount() -> Int {
+        guard usesWorkspaceThemes() else { return 0 }
+
+        return Self.themeFiles(in: userThemeDirectory, extensions: Self.themeExtensions).count
+    }
+
     /// The theme in one slot, or nil when the slot is unset or holds a case this app does
     /// not know, such as a classic theme.
     func readWorkspaceSelection(isDark: Bool) -> WorkspaceThemeSelection? {
@@ -429,7 +459,7 @@ extension ThemeService {
 
     /// Whether the active Xcode reads `DVTWorkspaceThemeSettings` instead of the classic keys.
     func usesWorkspaceThemes() -> Bool {
-        guard let major = activeXcodeVersion()?.split(separator: ".").first.flatMap({ Int($0) }) else {
+        guard let major = xcodeVersion()?.split(separator: ".").first.flatMap({ Int($0) }) else {
             return false
         }
 
@@ -438,7 +468,7 @@ extension ThemeService {
 
     /// Version of the Xcode `xcode-select` points at. When it points at the Command Line
     /// Tools instead, the newest installed Xcode stands in, since that is the one in use.
-    private func activeXcodeVersion() -> String? {
+    func xcodeVersion() -> String? {
         if let developerDirectory = developerDirectory(),
            let version = Self.xcodeVersion(atDeveloperDirectory: URL(fileURLWithPath: developerDirectory)) {
             return version

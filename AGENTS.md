@@ -30,11 +30,11 @@ swift scripts/generate-appicon.swift XCodeShade/Resources/Assets.xcassets/AppIco
 
 ```
 XCodeShade/Sources/
-├── XCodeShadeApp.swift          # Entry point — MenuBarExtra(.menu)
+├── XCodeShadeApp.swift          # Entry point — MenuBarExtra(.window), template menu bar icon
 ├── Models/
-│   ├── XcodeTheme.swift         # Menu row for either theme system; id = source + preferenceValue
+│   ├── XcodeTheme.swift         # List row for either theme system; id = source + preferenceValue
 │   ├── WorkspaceTheme.swift     # Xcode 26+ slot selection (preset / savedRecipe)
-│   └── ThemePalette.swift       # Parses .xccolortheme / .xcworkspacecolortheme (OKLCH) colors, draws the swatch
+│   └── ThemePalette.swift       # Reads background + syntax roles from .xccolortheme / .xcworkspacecolortheme (OKLCH)
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
 │   ├── AppearanceMonitor.swift  # System appearance observer (DistributedNotificationCenter)
@@ -42,7 +42,11 @@ XCodeShade/Sources/
 ├── Coordination/
 │   └── ThemeCoordinator.swift   # @MainActor state owner + appearance/theme synchronization
 └── Views/
-    └── ThemeMenuView.swift      # Native NSMenu-like menu content
+    ├── ThemePanelView.swift     # Panel: slot cards, search, theme list, notices, footer
+    ├── ThemePanelComponents.swift # SlotCard, ThemeRow, PresetTile, NoticeView
+    ├── ThemePreview.swift       # Compact bars / large code preview, placeholders
+    ├── SettingsPage.swift       # Panel's second page: login item, folder, diagnostics, about
+    └── WelcomeView.swift        # First-launch window (shown once, `didShowWelcome`)
 
 XCodeShade/Tests/
 └── XCodeShadeTests.swift        # Unit tests for coordinator/service critical logic
@@ -59,7 +63,7 @@ scripts/
   (the newest installed Xcode when that points at the Command Line Tools). 26 or newer
   uses `DVTWorkspaceThemeSettings`; older or unknown uses the classic keys. Only the
   active Xcode's system is written: Xcode 26+ ignores the classic keys, and an older Xcode
-  ignores the new one. The coordinator and the menu do not know which system is in use.
+  ignores the new one. The coordinator and the panel do not know which system is in use.
 - Classic mode discovers themes from:
   - Xcode built-in directories: the active Xcode from `xcode-select -p`, then every Xcode
     LaunchServices knows about (`NSWorkspace.urlsForApplications`), so Xcodes.app installs
@@ -74,9 +78,9 @@ scripts/
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
 - `ThemeCoordinator` subscribes to `AppearanceMonitor.$isDarkMode`; when system appearance changes, it reapplies the configured slot (light/dark) for current appearance.
   On Xcode 26+ (`ThemeServicing.switchesSlotsWithAppearance`) Xcode picks the slot itself,
-  so neither launch nor an appearance change writes anything there; only explicit menu
+  so neither launch nor an appearance change writes anything there; only explicit panel
   choices do. The `IDEAppearance` nudge is classic-only for the same reason.
-- Reload/apply path uses unified logging (`Logger`) and has menu diagnostics output.
+- Reload/apply path uses unified logging (`Logger`); Settings → Diagnostics copies a snapshot.
 
 ## Preference Keys
 
@@ -142,8 +146,8 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
    shares its file name, so the two are not interchangeable.
 3. `reloadXcodeTheme()` restores the original `IDEAppearance` value. A user who pinned
    Xcode to Light or Dark keeps that choice.
-4. Swatches are rendered once per `refreshThemes()` and cached by `XcodeTheme.id`.
-   Rendering them while building the menu would reparse every theme file on each open.
+4. Palettes are read once per `refreshThemes()` and cached by `XcodeTheme.id`.
+   Reading them while building the panel would reparse every theme file on each open.
 5. `AppearanceMonitor` must read the global domain through `CFPreferences` after
    `CFPreferencesAppSynchronize`. `UserDefaults` can serve a cached value, which would
    make the poll below spin against a stale reading and never see the change.
@@ -189,7 +193,12 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
   because it only reads global defaults, and `observer` is `nonisolated(unsafe)` so the
   non-isolated `deinit` can unregister it. `ThemeService` is deliberately *not* isolated:
   it is never sent across isolation domains, so an annotation would buy nothing.
-- Menu content should stay simple (`Button`, `Menu`, `Divider`, `Text`) because `.menuBarExtraStyle(.menu)` maps to native menu items.
+- The panel is `.menuBarExtraStyle(.window)`: plain SwiftUI, no `NavigationStack` (no room
+  for its toolbar), so Settings is a second page switched by state. It stays open after a
+  theme click so themes can be tried in a row; Esc clears the search, then closes it.
+- The list writes to the *chosen* slot card, which starts as the slot of the current
+  appearance on every opening. A slot that points at a deleted theme is derived
+  (`ThemeCoordinator.isMissing(isDark:)`), not stored as a message.
 - If `IDEAppearance` in Xcode is manually pinned to Light/Dark, Xcode stops following the
   system, so slot switching has no visible effect. The app preserves that setting rather
   than resetting it.

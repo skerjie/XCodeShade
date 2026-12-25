@@ -1,40 +1,68 @@
 import AppKit
 
-/// The handful of colors from a theme file needed to recognise a theme at a glance.
+/// The colors of a theme file needed to recognise it at a glance: the editor background
+/// plus the roles the preview draws. Any role can be missing from a file.
 struct ThemePalette {
 
     let background: NSColor
-    /// Keyword, type, string and comment colors, in the order they are drawn.
-    let syntax: [NSColor]
+    let plainText: NSColor?
+    let keyword: NSColor?
+    let type: NSColor?
+    let string: NSColor?
+    let comment: NSColor?
 
-    /// Relative widths of the preview's code lines, so it reads as source rather than stripes.
-    private static let lineWidths: [CGFloat] = [0.72, 0.48, 0.86, 0.40]
-
-    private static let syntaxKeys = [
-        "xcode.syntax.keyword",
-        "xcode.syntax.identifier.type",
-        "xcode.syntax.string",
-        "xcode.syntax.comment"
-    ]
-
-    /// The same four roles in an `.xcworkspacecolortheme`. `projectType` is what the
-    /// classic `xcode.syntax.identifier.type` became.
-    private static let workspaceSyntaxKeys = ["keyword", "projectType", "string", "comment"]
-    private static let workspaceThemeExtension = "xcworkspacecolortheme"
-
-    /// Reads a classic `.xccolortheme` / `.dvtcolortheme` plist, or an Xcode 26+
-    /// `.xcworkspacecolortheme` JSON file.
-    init?(contentsOf url: URL) {
-        let colors = url.pathExtension.lowercased() == Self.workspaceThemeExtension
-            ? Self.workspaceColors(at: url)
-            : Self.classicColors(at: url)
-        guard let colors, !colors.syntax.isEmpty else { return nil }
-
-        self.background = colors.background
-        self.syntax = colors.syntax
+    /// Where each role lives in a theme file.
+    private struct RoleKeys {
+        let plainText: String
+        let keyword: String
+        let type: String
+        let string: String
+        let comment: String
     }
 
-    private static func classicColors(at url: URL) -> (background: NSColor, syntax: [NSColor])? {
+    private static let classicKeys = RoleKeys(
+        plainText: "xcode.syntax.plain",
+        keyword: "xcode.syntax.keyword",
+        type: "xcode.syntax.identifier.type",
+        string: "xcode.syntax.string",
+        comment: "xcode.syntax.comment"
+    )
+    /// `projectType` is what the classic `xcode.syntax.identifier.type` became.
+    private static let workspaceKeys = RoleKeys(
+        plainText: "plainText",
+        keyword: "keyword",
+        type: "projectType",
+        string: "string",
+        comment: "comment"
+    )
+    private static let workspaceThemeExtension = "xcworkspacecolortheme"
+
+    /// Keyword, type, string and comment, in the order the preview draws them.
+    var syntax: [NSColor?] { [keyword, type, string, comment] }
+
+    /// Reads a classic `.xccolortheme` / `.dvtcolortheme` plist, or an Xcode 26+
+    /// `.xcworkspacecolortheme` JSON file. Nil when the file has no background or none
+    /// of the four syntax colors, since such a preview would not tell themes apart.
+    init?(contentsOf url: URL) {
+        let isWorkspaceTheme = url.pathExtension.lowercased() == Self.workspaceThemeExtension
+        guard let palette = isWorkspaceTheme ? Self.workspacePalette(at: url) : Self.classicPalette(at: url),
+              palette.syntax.contains(where: { $0 != nil }) else {
+            return nil
+        }
+
+        self = palette
+    }
+
+    private init(background: NSColor, keys: RoleKeys, color: (String) -> NSColor?) {
+        self.background = background
+        self.plainText = color(keys.plainText)
+        self.keyword = color(keys.keyword)
+        self.type = color(keys.type)
+        self.string = color(keys.string)
+        self.comment = color(keys.comment)
+    }
+
+    private static func classicPalette(at url: URL) -> ThemePalette? {
         guard
             let plist = NSDictionary(contentsOf: url),
             let background = color(plist["DVTSourceTextBackground"])
@@ -42,13 +70,13 @@ struct ThemePalette {
 
         let colors = plist["DVTSourceTextSyntaxColors"] as? [String: Any] ?? [:]
 
-        return (background, syntaxKeys.compactMap { color(colors[$0]) })
+        return ThemePalette(background: background, keys: classicKeys, color: { color(colors[$0]) })
     }
 
     /// Only colors the file spells out are used. A theme that leaves a role to Xcode
     /// (derived from `palette.primary` / `secondary`) has no override for it, and Xcode's
     /// derivation is not documented, so that role is left out of the preview.
-    private static func workspaceColors(at url: URL) -> (background: NSColor, syntax: [NSColor])? {
+    private static func workspacePalette(at url: URL) -> ThemePalette? {
         guard
             let data = try? Data(contentsOf: url),
             let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -58,11 +86,12 @@ struct ThemePalette {
 
         let palette = recipe["palette"] as? [String: Any]
         let overrides = palette?["colorOverrides"] as? [String: Any] ?? [:]
-        let syntax = workspaceSyntaxKeys.compactMap { key in
-            workspaceColor((overrides[key] as? [String: Any])?["color"])
-        }
 
-        return (background, syntax)
+        return ThemePalette(
+            background: background,
+            keys: workspaceKeys,
+            color: { workspaceColor((overrides[$0] as? [String: Any])?["color"]) }
+        )
     }
 
     /// Xcode stores colors as space separated sRGB components, e.g. "0.12 0.13 0.14 1".
@@ -121,36 +150,5 @@ struct ThemePalette {
         let encoded = magnitude <= 0.0031308 ? 12.92 * magnitude : 1.055 * pow(magnitude, 1.0 / 2.4) - 0.055
 
         return linear < 0 ? -encoded : encoded
-    }
-
-    /// Draws a miniature block of code for use as an NSMenuItem image.
-    func swatch(size: NSSize = NSSize(width: 34, height: 16)) -> NSImage {
-        let image = NSImage(size: size)
-
-        image.lockFocus()
-        defer { image.unlockFocus() }
-
-        let bounds = NSRect(origin: .zero, size: size)
-        background.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).fill()
-
-        let inset: CGFloat = 3
-        let content = bounds.insetBy(dx: inset, dy: inset)
-        let lineHeight = max(1, (content.height - CGFloat(syntax.count - 1)) / CGFloat(syntax.count))
-        let step = lineHeight + 1
-
-        for (index, color) in syntax.enumerated() {
-            color.setFill()
-            // Draw top-down so the order matches `syntaxKeys`.
-            let line = NSRect(
-                x: content.minX,
-                y: content.maxY - lineHeight - CGFloat(index) * step,
-                width: content.width * Self.lineWidths[index % Self.lineWidths.count],
-                height: lineHeight
-            )
-            NSBezierPath(roundedRect: line, xRadius: lineHeight / 2, yRadius: lineHeight / 2).fill()
-        }
-
-        return image
     }
 }

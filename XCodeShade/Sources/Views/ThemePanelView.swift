@@ -1,0 +1,466 @@
+import SwiftUI
+
+// MARK: - ThemePanelView
+/// The panel under the menu bar icon: the theme page, and Settings as a second page.
+struct ThemePanelView: View {
+
+    @ObservedObject var coordinator: ThemeCoordinator
+
+    @State private var page = Page.themes
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Page {
+        case themes
+        case settings
+    }
+
+    private enum Constants {
+        static let width = 360.0
+    }
+
+    var body: some View {
+        ZStack {
+            switch page {
+            case .themes:
+                ThemesPage(coordinator: coordinator, openSettings: { show(.settings) })
+                    .transition(transition(from: .leading))
+            case .settings:
+                SettingsPage(coordinator: coordinator, close: { show(.themes) })
+                    .transition(transition(from: .trailing))
+            }
+        }
+        .frame(width: Constants.width)
+        // Each opening starts on the theme page.
+        .onAppear { page = .themes }
+    }
+
+    private func show(_ newPage: Page) {
+        withAnimation(.easeInOut(duration: 0.25)) { page = newPage }
+    }
+
+    private func transition(from edge: Edge) -> AnyTransition {
+        reduceMotion ? .opacity : .push(from: edge)
+    }
+}
+
+// MARK: - ThemesPage
+/// Both slots on top, then every theme. A click on a theme puts it into the chosen slot,
+/// which starts as the slot of the current appearance, so a theme change is two clicks.
+private struct ThemesPage: View {
+
+    @ObservedObject var coordinator: ThemeCoordinator
+    let openSettings: () -> Void
+
+    /// Which slot the list writes to. Follows the system appearance until a card is clicked.
+    @State private var choosesDark = false
+    @State private var query = ""
+    @State private var highlightedID: String?
+    @FocusState private var isSearchFocused: Bool
+
+    private enum Constants {
+        static let listHeight = 320.0
+        static let presetColumns = 3
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0.0) {
+            slotCards
+                .padding([.horizontal, .top], 12.0)
+            chosenSlotHint
+                .padding(.horizontal, 15.0)
+                .padding(.top, 9.0)
+            notice
+                .padding(.horizontal, 12.0)
+                .padding(.top, 8.0)
+            if coordinator.availableThemes.isEmpty {
+                emptyState
+            } else {
+                searchField
+                    .padding(.horizontal, 12.0)
+                    .padding(.vertical, 8.0)
+                themeList
+                if !query.isEmpty {
+                    keyboardHints
+                }
+            }
+            updateRow
+            footer
+        }
+        .onAppear {
+            choosesDark = coordinator.isDarkMode
+            query = ""
+            highlightedID = nil
+            isSearchFocused = true
+        }
+        .onChange(of: coordinator.isDarkMode) { _, isDark in choosesDark = isDark }
+        .onChange(of: query) { _, _ in highlightedID = filteredThemes.first?.id }
+        .background(slotShortcuts)
+    }
+
+    // MARK: Slots
+
+    private var slotCards: some View {
+        HStack(spacing: 8.0) {
+            slotCard(isDark: false)
+            slotCard(isDark: true)
+        }
+    }
+
+    private func slotCard(isDark: Bool) -> some View {
+        let theme = coordinator.theme(isDark: isDark)
+        let isMissing = coordinator.isMissing(isDark: isDark)
+        let preview: ThemePreview.Content = if let theme {
+            coordinator.previewContent(for: theme)
+        } else if isMissing {
+            .missing
+        } else {
+            .placeholder(label: nil)
+        }
+
+        return SlotCard(
+            isDark: isDark,
+            themeName: theme?.displayName ?? coordinator.themeID(isDark: isDark).map(Self.displayName(forMissing:)),
+            preview: preview,
+            isInUse: coordinator.isDarkMode == isDark,
+            isChosen: choosesDark == isDark,
+            isMissing: isMissing,
+            action: { withAnimation(.easeOut(duration: 0.15)) { choosesDark = isDark } }
+        )
+    }
+
+    private var chosenSlotHint: some View {
+        let slot = choosesDark ? "Dark" : "Light"
+        let effect = choosesDark == coordinator.isDarkMode
+            ? "Applies to Xcode right away."
+            : "Applies when macOS switches to \(slot)."
+
+        return (Text("Choosing for \(slot). ").fontWeight(.semibold).foregroundStyle(.primary) + Text(effect))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+    }
+
+    /// ⌘1 and ⌘2 pick the slot without the mouse.
+    private var slotShortcuts: some View {
+        ZStack {
+            Button("Choose Light") { choosesDark = false }.keyboardShortcut("1")
+            Button("Choose Dark") { choosesDark = true }.keyboardShortcut("2")
+        }
+        .opacity(0.0)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Notices
+
+    /// At most one, most urgent first: a slot that points at nothing beats a pinned Xcode.
+    @ViewBuilder
+    private var notice: some View {
+        if let missingIsDark = [choosesDark, !choosesDark].first(where: { coordinator.isMissing(isDark: $0) }),
+           let themeID = coordinator.themeID(isDark: missingIsDark) {
+            NoticeView(
+                systemImage: "exclamationmark.triangle.fill",
+                tint: .red,
+                title: "“\(Self.displayName(forMissing: themeID))” is missing",
+                message: "Its file was deleted or renamed. Choose another theme below, or put the file back and refresh."
+            ) {
+                Button("Refresh") { coordinator.refreshThemes() }
+            }
+        } else if coordinator.xcodeAppearance != .system {
+            let pinnedDark = coordinator.xcodeAppearance == .dark
+            NoticeView(
+                systemImage: "pin.fill",
+                tint: .orange,
+                title: "Xcode is always \(pinnedDark ? "Dark" : "Light")",
+                message: "It ignores the macOS appearance, so your \(pinnedDark ? "Light" : "Dark") theme won’t show. "
+                    + "To follow macOS, open Xcode Settings and set Appearance to System."
+            ) {
+                EmptyView()
+            }
+        }
+    }
+
+    // MARK: Search and list
+
+    private var searchField: some View {
+        HStack(spacing: 6.0) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $query)
+                .textFieldStyle(.plain)
+                .focused($isSearchFocused)
+                .onKeyPress(.downArrow) { moveHighlight(by: 1) }
+                .onKeyPress(.upArrow) { moveHighlight(by: -1) }
+                .onKeyPress(.return) { applyHighlighted() }
+                .onKeyPress(.escape) { clearOrClose() }
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 8.0)
+        .frame(height: 28.0)
+        .background(.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 7.0, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7.0, style: .continuous).strokeBorder(.primary.opacity(0.15), lineWidth: 0.5))
+    }
+
+    private var themeList: some View {
+        let custom = filteredThemes.filter { !$0.isBuiltIn }
+        let builtIn = filteredThemes.filter(\.isBuiltIn)
+        let presetsOnly = !builtIn.isEmpty && builtIn.allSatisfy { $0.fileURL == nil }
+
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0.0) {
+                    if !custom.isEmpty || coordinator.hiddenClassicThemeCount > 0 {
+                        sectionHeader("Custom")
+                        importNotice
+                        ForEach(custom) { theme in row(theme) }
+                    }
+                    if !builtIn.isEmpty {
+                        sectionHeader(presetsOnly ? "Presets" : "Built-in")
+                        if presetsOnly {
+                            presetGrid(builtIn)
+                        } else {
+                            ForEach(builtIn) { theme in row(theme) }
+                        }
+                    }
+                    if filteredThemes.isEmpty {
+                        Text("No themes match “\(query)”")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 40.0)
+                    }
+                }
+                .padding(.horizontal, 6.0)
+                .padding(.bottom, 8.0)
+            }
+            .frame(height: Constants.listHeight)
+            .onAppear {
+                if let id = coordinator.theme(isDark: choosesDark)?.id {
+                    proxy.scrollTo(id, anchor: .center)
+                }
+            }
+            .onChange(of: highlightedID) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+        }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(EdgeInsets(top: 8.0, leading: 9.0, bottom: 4.0, trailing: 9.0))
+    }
+
+    private func row(_ theme: XcodeTheme) -> some View {
+        ThemeRow(
+            theme: theme,
+            preview: coordinator.previewContent(for: theme),
+            isLight: coordinator.lightThemeID == theme.preferenceValue,
+            isDark: coordinator.darkThemeID == theme.preferenceValue,
+            isChecked: coordinator.themeID(isDark: choosesDark) == theme.preferenceValue,
+            isHighlighted: highlightedID == theme.id,
+            action: { assign(theme) }
+        )
+        .id(theme.id)
+        .contextMenu { assignMenu(theme) }
+    }
+
+    private func presetGrid(_ presets: [XcodeTheme]) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6.0), count: Constants.presetColumns)
+
+        return LazyVGrid(columns: columns, spacing: 6.0) {
+            ForEach(presets) { theme in
+                PresetTile(
+                    theme: theme,
+                    isLight: coordinator.lightThemeID == theme.preferenceValue,
+                    isDark: coordinator.darkThemeID == theme.preferenceValue,
+                    isChecked: coordinator.themeID(isDark: choosesDark) == theme.preferenceValue,
+                    isHighlighted: highlightedID == theme.id,
+                    action: { assign(theme) }
+                )
+                .id(theme.id)
+                .contextMenu { assignMenu(theme) }
+            }
+        }
+        .padding(.horizontal, 3.0)
+    }
+
+    @ViewBuilder
+    private func assignMenu(_ theme: XcodeTheme) -> some View {
+        Button("Use for Light") { coordinator.setLightTheme(theme) }
+        Button("Use for Dark") { coordinator.setDarkTheme(theme) }
+        Button("Use for Both") { coordinator.setThemeForBothAppearances(theme) }
+    }
+
+    @ViewBuilder
+    private var importNotice: some View {
+        let count = coordinator.hiddenClassicThemeCount
+        if count > 0 && query.isEmpty {
+            NoticeView(
+                systemImage: "info.circle",
+                tint: .secondary,
+                title: count == 1 ? "1 theme needs importing" : "\(count) themes need importing",
+                message: "Xcode \(coordinator.xcodeVersion ?? "26+") lists only imported themes. "
+                    + "In Xcode, go to Settings → Appearance → Choose → Import… and select them."
+            ) {
+                Button("Show in Finder") { UserThemesFolder.reveal() }
+                Button("Refresh") { coordinator.refreshThemes() }
+            }
+            .padding(.horizontal, 3.0)
+            .padding(.bottom, 6.0)
+        }
+    }
+
+    private var keyboardHints: some View {
+        HStack(spacing: 12.0) {
+            hint("↑ ↓", "Move")
+            hint("↩", "Apply")
+            hint("⌘1 ⌘2", "Slot")
+            hint("esc", "Clear")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6.0)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func hint(_ keys: String, _ action: String) -> some View {
+        HStack(spacing: 4.0) {
+            Text(keys).fontWeight(.semibold)
+            Text(action)
+        }
+    }
+
+    // MARK: Empty state, update, footer
+
+    private var emptyState: some View {
+        VStack(spacing: 8.0) {
+            Image(systemName: coordinator.xcodeVersion == nil ? "questionmark.app.dashed" : "tray")
+                .font(.system(size: 30.0))
+                .foregroundStyle(.secondary)
+            Text(coordinator.xcodeVersion == nil ? "Xcode Not Found" : "No Themes Found")
+                .font(.title3.weight(.semibold))
+            Text(coordinator.xcodeVersion == nil
+                 ? "Install Xcode, or point xcode-select at it, then check again."
+                 : "Add theme files to your user themes folder, then check again.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack {
+                Button("Show Folder") { UserThemesFolder.reveal() }
+                Button("Check Again") { coordinator.refreshThemes() }
+                    .buttonStyle(.borderedProminent)
+            }
+            .padding(.top, 4.0)
+        }
+        .padding(.horizontal, 26.0)
+        .padding(.vertical, 34.0)
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var updateRow: some View {
+        if let update = coordinator.availableUpdate {
+            HStack {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint)
+                Text("XCodeShade \(update.version) is available").font(.callout)
+                Spacer()
+                Button("Download") { NSWorkspace.shared.open(update.url) }
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+            }
+            .padding(.horizontal, 14.0)
+            .padding(.vertical, 8.0)
+            .overlay(alignment: .top) { Divider() }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Button(action: openSettings) { Label("Settings", systemImage: "slider.horizontal.3") }
+                .keyboardShortcut(",")
+            Spacer()
+            if let version = coordinator.xcodeVersion {
+                Text("Xcode \(version)").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+                .keyboardShortcut("q")
+        }
+        .buttonStyle(.borderless)
+        .font(.callout)
+        .padding(.horizontal, 14.0)
+        .frame(height: 38.0)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    // MARK: Actions
+
+    /// Themes matching the search, in list order: custom first, then built-in.
+    private var filteredThemes: [XcodeTheme] {
+        let matching = query.isEmpty
+            ? coordinator.availableThemes
+            : coordinator.availableThemes.filter { $0.displayName.localizedStandardContains(query) }
+
+        return matching.filter { !$0.isBuiltIn } + matching.filter(\.isBuiltIn)
+    }
+
+    private func assign(_ theme: XcodeTheme) {
+        if choosesDark {
+            coordinator.setDarkTheme(theme)
+        } else {
+            coordinator.setLightTheme(theme)
+        }
+    }
+
+    private func moveHighlight(by offset: Int) -> KeyPress.Result {
+        let themes = filteredThemes
+        guard !themes.isEmpty else { return .handled }
+
+        let current = themes.firstIndex(where: { $0.id == highlightedID })
+        let next = current.map { min(max($0 + offset, 0), themes.count - 1) } ?? 0
+        highlightedID = themes[next].id
+
+        return .handled
+    }
+
+    private func applyHighlighted() -> KeyPress.Result {
+        guard let theme = filteredThemes.first(where: { $0.id == highlightedID }) else { return .ignored }
+
+        assign(theme)
+
+        return .handled
+    }
+
+    /// Esc clears the search first; with an empty search it closes the panel.
+    private func clearOrClose() -> KeyPress.Result {
+        if query.isEmpty {
+            NSApp.keyWindow?.close()
+        } else {
+            query = ""
+        }
+
+        return .handled
+    }
+
+    /// The file name without extension for a classic theme; a saved recipe id has nothing
+    /// better to show once its file is gone.
+    private static func displayName(forMissing themeID: String) -> String {
+        (themeID as NSString).deletingPathExtension
+    }
+}
+
+// MARK: - UserThemesFolder
+enum UserThemesFolder {
+
+    /// Opens the user themes folder in Finder, creating it first so the click never fails.
+    @MainActor
+    static func reveal() {
+        let url = ThemeService.defaultUserThemeDirectory
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(url)
+    }
+}

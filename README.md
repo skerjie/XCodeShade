@@ -18,13 +18,15 @@ colours next to its name.
 
 - Every built-in and custom theme, each with a colour preview of its background and syntax.
   Xcode 26+ presets have no preview: their colours exist only inside Xcode
-- A menu header naming the theme and appearance in use right now
-- One click applies a theme to the current appearance
-- Explicit Light and Dark slot assignment
+- Both slots, Light and Dark, always visible with a large preview
+- Two clicks to change the theme in use; click the other card to set the other slot
+- Search with keyboard navigation (↑ ↓, ↩, ⌘1 / ⌘2 for the slot, Esc)
+- Explains what blocks a theme: a deleted file, Xcode pinned to Light or Dark, or classic
+  themes that Xcode 26+ needs imported
 - Reapplies the right theme when macOS switches appearance, without restarting Xcode
 - Launch at Login
 - Copies the current Xcode theme preferences for bug reports
-- Menu bar only — no Dock icon, no window
+- Menu bar only — no Dock icon; a one-time welcome window on first launch
 
 ## Install
 
@@ -45,7 +47,7 @@ XCodeShade writes Xcode's own preferences in the `com.apple.dt.Xcode` domain. Wh
 depends on the Xcode that `xcode-select` points at.
 
 Xcode 26 and later keep both slots in one JSON value, `DVTWorkspaceThemeSettings`, and
-apply a change to it immediately. The menu lists the built-in presets and your
+apply a change to it immediately. The panel lists the built-in presets and your
 `.xcworkspacecolortheme` files. Classic `.xccolortheme` themes have to be imported in
 Xcode first (Settings → Appearance → Choose → Import…).
 
@@ -71,7 +73,7 @@ choice rather than resetting it.
 ## Privacy
 
 On launch and once a day the app asks the GitHub releases API whether a newer version
-exists, and shows a menu entry linking to it if so. Nothing else leaves your machine, and
+exists, and shows a Download row in the panel if so. Nothing else leaves your machine, and
 any failure is silent. There is no auto-install and no analytics.
 
 ## Build

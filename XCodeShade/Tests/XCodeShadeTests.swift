@@ -218,13 +218,45 @@ struct ThemeCoordinatorTests {
         #expect(pasteboard.string(forType: .string) == service.diagnostics.formatted)
     }
 
-    @Test func missingThemeFile_reportsStatusInsteadOfSilence() {
+    @Test func missingThemeFile_isReportedInsteadOfSilence() {
         let service = MockThemeService(availableThemes: [], lightThemeID: "Deleted.xccolortheme")
 
         let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: false))
 
         #expect(service.appliedThemes.isEmpty)
-        #expect(coordinator.statusMessage != nil)
+        #expect(coordinator.isMissing(isDark: false))
+        #expect(!coordinator.isMissing(isDark: true))
+        // The panel still names what is gone.
+        #expect(coordinator.activeThemeName == "Deleted.xccolortheme")
+    }
+
+    @Test func refresh_publishesWhatThePanelShows() {
+        let theme = XcodeTheme(displayName: "Ember", selection: .preset("Ember"), fileURL: nil)
+        let service = MockThemeService(availableThemes: [theme], darkThemeID: "Ember")
+        service.version = "27.3"
+        service.appearance = .dark
+        service.hiddenClassicThemes = 3
+
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: true))
+
+        #expect(coordinator.xcodeVersion == "27.3")
+        #expect(coordinator.xcodeAppearance == .dark)
+        #expect(coordinator.hiddenClassicThemeCount == 3)
+        #expect(coordinator.theme(isDark: true)?.displayName == "Ember")
+        #expect(coordinator.theme(isDark: false) == nil)
+        #expect(!coordinator.isMissing(isDark: false))
+    }
+
+    @Test func setThemeForBothAppearances_writesBothSlots() {
+        let theme = XcodeTheme(fileURL: URL(fileURLWithPath: "/tmp/Dusk.xccolortheme"), isBuiltIn: false)
+        let service = MockThemeService(availableThemes: [theme])
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: false))
+
+        coordinator.setThemeForBothAppearances(theme)
+
+        #expect(service.appliedThemes.map(\.isDark) == [false, true])
+        #expect(coordinator.lightThemeID == theme.preferenceValue)
+        #expect(coordinator.darkThemeID == theme.preferenceValue)
     }
 }
 
@@ -354,7 +386,8 @@ struct ThemePaletteTests {
                 "xcode.syntax.keyword": "1 0 0 1",
                 "xcode.syntax.identifier.type": "0 1 0 1",
                 "xcode.syntax.string": "0 0 1 1",
-                "xcode.syntax.comment": "0.5 0.5 0.5 1"
+                "xcode.syntax.comment": "0.5 0.5 0.5 1",
+                "xcode.syntax.plain": "0.9 0.9 0.9 1"
             ]
         ])
         defer { try? FileManager.default.removeItem(at: url) }
@@ -363,14 +396,18 @@ struct ThemePaletteTests {
 
         #expect(abs(palette.background.redComponent - 0.1) < 0.001)
         #expect(abs(palette.background.blueComponent - 0.3) < 0.001)
-        #expect(palette.syntax.count == 4)
-        // Order must match the drawing order: keyword, type, string, comment.
-        #expect(abs(palette.syntax[0].redComponent - 1) < 0.001)
-        #expect(abs(palette.syntax[1].greenComponent - 1) < 0.001)
-        #expect(abs(palette.syntax[2].blueComponent - 1) < 0.001)
+        let keyword = try #require(palette.keyword)
+        let type = try #require(palette.type)
+        let string = try #require(palette.string)
+        let plainText = try #require(palette.plainText)
+        #expect(abs(keyword.redComponent - 1) < 0.001)
+        #expect(abs(type.greenComponent - 1) < 0.001)
+        #expect(abs(string.blueComponent - 1) < 0.001)
+        #expect(abs(plainText.redComponent - 0.9) < 0.001)
+        #expect(palette.comment != nil)
     }
 
-    @Test func swatchHasRequestedSize() throws {
+    @Test func keepsMissingRolesAsNil() throws {
         let url = try writeTheme([
             "DVTSourceTextBackground": "0 0 0 1",
             "DVTSourceTextSyntaxColors": ["xcode.syntax.keyword": "1 1 1 1"]
@@ -379,7 +416,9 @@ struct ThemePaletteTests {
 
         let palette = try #require(ThemePalette(contentsOf: url))
 
-        #expect(palette.swatch(size: NSSize(width: 40, height: 20)).size == NSSize(width: 40, height: 20))
+        #expect(palette.keyword != nil)
+        #expect(palette.type == nil)
+        #expect(palette.plainText == nil)
     }
 
     @Test func rejectsFileWithoutUsableColors() throws {
@@ -431,13 +470,14 @@ struct ThemePaletteTests {
 
         let palette = try #require(ThemePalette(contentsOf: url))
         let background = try #require(palette.background.usingColorSpace(.extendedSRGB))
-        let keyword = try #require(palette.syntax.first?.usingColorSpace(.extendedSRGB))
-        let comment = try #require(palette.syntax.last?.usingColorSpace(.extendedSRGB))
+        let keyword = try #require(palette.keyword?.usingColorSpace(.extendedSRGB))
+        let comment = try #require(palette.comment?.usingColorSpace(.extendedSRGB))
 
         #expect(abs(background.redComponent - 1) < 0.001)
         #expect(abs(background.blueComponent - 1) < 0.001)
-        // Only roles the file overrides are drawn, in keyword, type, string, comment order.
-        #expect(palette.syntax.count == 2)
+        // Only roles the file overrides are read; the rest stay nil.
+        #expect(palette.type == nil)
+        #expect(palette.string == nil)
         #expect(abs(keyword.redComponent - 1) < 0.001)
         #expect(abs(keyword.greenComponent) < 0.001)
         #expect(abs(comment.greenComponent - 1) < 0.001)
@@ -1008,6 +1048,22 @@ private final class MockThemeService: ThemeServicing {
 
     func diagnosticsSnapshot() -> XcodePreferencesDiagnostics {
         diagnostics
+    }
+
+    var version: String?
+    var appearance = XcodeAppearance.system
+    var hiddenClassicThemes = 0
+
+    func xcodeVersion() -> String? {
+        version
+    }
+
+    func xcodeAppearance() -> XcodeAppearance {
+        appearance
+    }
+
+    func hiddenClassicThemeCount() -> Int {
+        hiddenClassicThemes
     }
 }
 
