@@ -17,14 +17,11 @@ private func waitUntil(_ condition: () -> Bool) async throws {
 @MainActor
 struct ThemeCoordinatorTests {
 
-    /// The real checker would hit GitHub; every coordinator test builds an offline one.
+    /// The real updater would go online; every coordinator test uses a stub.
     private func makeCoordinator(
         _ service: ThemeServicing,
         _ appearance: AppearanceMonitoring,
-        updateChecker: UpdateChecker = UpdateChecker(
-            currentVersion: "1.0.0",
-            fetch: { throw URLError(.notConnectedToInternet) }
-        ),
+        appUpdater: AppUpdating = MockAppUpdater(),
         pasteboard: NSPasteboard = .general,
         defaults: UserDefaults = .standard,
         applyDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(1)
@@ -32,7 +29,7 @@ struct ThemeCoordinatorTests {
         ThemeCoordinator(
             themeService: service,
             appearanceMonitor: appearance,
-            updateChecker: updateChecker,
+            appUpdater: appUpdater,
             pasteboard: pasteboard,
             defaults: defaults,
             applyDelay: applyDelay
@@ -289,90 +286,36 @@ struct ThemeCoordinatorTests {
         #expect(service.appliedThemes.isEmpty)
     }
 
-    @Test func dismissedUpdate_staysHiddenUntilANewerVersion() async throws {
+    @Test func dismissedUpdate_staysHiddenUntilANewerVersion() throws {
         let suiteName = "XCodeShadeTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        func coordinator(offering version: String) -> ThemeCoordinator {
-            let json = #"{"tag_name":"v\#(version)","html_url":"https://github.com/skerjie/XCodeShade/releases"}"#
-            let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { Data(json.utf8) })
-
-            return makeCoordinator(
+        let updater = MockAppUpdater()
+        func launch() -> ThemeCoordinator {
+            makeCoordinator(
                 MockThemeService(),
                 MockAppearanceMonitor(isDarkMode: false),
-                updateChecker: checker,
+                appUpdater: updater,
                 defaults: defaults
             )
         }
 
-        let first = coordinator(offering: "1.1.0")
-        try await waitUntil { first.availableUpdate != nil }
+        let first = launch()
+        #expect(updater.silentCheckCount == 1)
+        #expect(first.availableUpdate == nil)
+        updater.availableVersion.send("1.1.0")
+        #expect(first.availableUpdate == "1.1.0")
         first.dismissUpdate()
         #expect(first.availableUpdate == nil)
 
         // The next launch: the same version stays hidden, a newer one does not.
-        let same = coordinator(offering: "1.1.0")
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(same.availableUpdate == nil)
-
-        let newer = coordinator(offering: "1.2.0")
-        try await waitUntil { newer.availableUpdate != nil }
-        #expect(newer.availableUpdate?.version == "1.2.0")
-    }
-}
-
-struct UpdateCheckerTests {
-
-    private func releaseJSON(tag: String) -> Data {
-        Data(#"{"tag_name":"\#(tag)","html_url":"https://github.com/skerjie/XCodeShade/releases/tag/\#(tag)"}"#.utf8)
-    }
-
-    @Test func comparesVersionsNumericallyNotAsText() {
-        #expect(UpdateChecker.isNewer("v1.10.0", than: "1.9.0"))
-        #expect(UpdateChecker.isNewer("2.0", than: "1.9.9"))
-        #expect(UpdateChecker.isNewer("1.0.1", than: "1.0"))
-        #expect(UpdateChecker.isNewer("1.2.0-beta", than: "1.1.0"))
-        #expect(UpdateChecker.isNewer("1.0.0", than: "1.0.0") == false)
-        #expect(UpdateChecker.isNewer("v1.0", than: "1.0.0") == false)
-        // A pre-release of the version already installed is not an upgrade.
-        #expect(UpdateChecker.isNewer("1.0.0-beta", than: "1.0.0") == false)
-        #expect(UpdateChecker.isNewer("0.9", than: "1.0") == false)
-    }
-
-    @Test func reportsNewerRelease() async {
-        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { self.releaseJSON(tag: "v1.1.0") })
-
-        let update = await checker.latestUpdate()
-
-        #expect(update?.version == "1.1.0")
-        #expect(update?.url.absoluteString == "https://github.com/skerjie/XCodeShade/releases/tag/v1.1.0")
-    }
-
-    @Test func staysSilentWhenAlreadyOnTheLatestVersion() async {
-        let checker = UpdateChecker(currentVersion: "1.1.0", fetch: { self.releaseJSON(tag: "v1.1.0") })
-
-        #expect(await checker.latestUpdate() == nil)
-    }
-
-    @Test func staysSilentWhenTheRequestFails() async {
-        // A private repository answers 404, which must look exactly like "no update".
-        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { throw URLError(.badServerResponse) })
-
-        #expect(await checker.latestUpdate() == nil)
-    }
-
-    @Test(arguments: ["https://example.com/malicious", "ssh://github.com/skerjie/XCodeShade"])
-    func rejectsAReleaseUrlThatIsNotAGitHubPage(url: String) async {
-        let payload = Data(#"{"tag_name":"v9.9.9","html_url":"\#(url)"}"#.utf8)
-        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { payload })
-
-        #expect(await checker.latestUpdate() == nil)
-    }
-
-    @Test func staysSilentOnUnexpectedPayload() async {
-        let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { Data("not json".utf8) })
-
-        #expect(await checker.latestUpdate() == nil)
+        let second = launch()
+        #expect(second.availableUpdate == nil)
+        updater.availableVersion.send("1.2.0")
+        #expect(second.availableUpdate == "1.2.0")
+        // Skipped in Sparkle's window, or withdrawn.
+        updater.availableVersion.send(nil)
+        #expect(second.availableUpdate == nil)
     }
 }
 
@@ -1109,6 +1052,16 @@ private final class MockAppearanceMonitor: AppearanceMonitoring {
     func setDarkMode(_ value: Bool) {
         subject.send(value)
     }
+}
+
+private final class MockAppUpdater: AppUpdating {
+    let availableVersion = CurrentValueSubject<String?, Never>(nil)
+    private(set) var silentCheckCount = 0
+
+    var availableVersionPublisher: AnyPublisher<String?, Never> { availableVersion.eraseToAnyPublisher() }
+
+    func checkSilently() { silentCheckCount += 1 }
+    func checkForUpdates() {}
 }
 
 private final class MockThemeService: ThemeServicing {

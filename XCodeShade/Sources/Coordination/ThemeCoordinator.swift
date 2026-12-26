@@ -28,15 +28,15 @@ final class ThemeCoordinator: ObservableObject {
     @Published private(set) var xcodeAppearance: XcodeAppearance = .system
     @Published private(set) var hiddenClassicThemeCount = 0
     @Published private(set) var launchesAtLogin: Bool = SMAppService.mainApp.status == .enabled
-    /// Non-nil once a newer release is found on GitHub.
-    @Published private(set) var availableUpdate: AvailableUpdate?
+    /// Non-nil while a newer version is on offer and the user has not hidden it.
+    @Published private(set) var availableUpdate: String?
 
     private static let updateCheckInterval: TimeInterval = 24 * 60 * 60
     private static let dismissedUpdateKey = "dismissedUpdateVersion"
 
     private let themeService: ThemeServicing
     private let appearanceMonitor: AppearanceMonitoring
-    private let updateChecker: UpdateChecker
+    private let appUpdater: AppUpdating
     private let pasteboard: NSPasteboard
     private let defaults: UserDefaults
     private let applyDelay: DispatchQueue.SchedulerTimeType.Stride
@@ -48,7 +48,7 @@ final class ThemeCoordinator: ObservableObject {
     init(
         themeService: ThemeServicing = ThemeService(),
         appearanceMonitor: AppearanceMonitoring = AppearanceMonitor(),
-        updateChecker: UpdateChecker = UpdateChecker(),
+        appUpdater: AppUpdating = AppUpdater(),
         pasteboard: NSPasteboard = .general,
         defaults: UserDefaults = .standard,
         applyDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(300),
@@ -56,7 +56,7 @@ final class ThemeCoordinator: ObservableObject {
     ) {
         self.themeService = themeService
         self.appearanceMonitor = appearanceMonitor
-        self.updateChecker = updateChecker
+        self.appUpdater = appUpdater
         self.pasteboard = pasteboard
         self.defaults = defaults
         self.applyDelay = applyDelay
@@ -167,8 +167,13 @@ final class ThemeCoordinator: ObservableObject {
 
     /// Hides the available update until a newer version is released.
     func dismissUpdate() {
-        defaults.set(availableUpdate?.version, forKey: Self.dismissedUpdateKey)
+        defaults.set(availableUpdate, forKey: Self.dismissedUpdateKey)
         availableUpdate = nil
+    }
+
+    /// Shows the result of a check and installs the update if the user agrees.
+    func checkForUpdates() {
+        appUpdater.checkForUpdates()
     }
 
     // MARK: - Private
@@ -187,20 +192,20 @@ final class ThemeCoordinator: ObservableObject {
     /// The app is a login item that runs for weeks, so a launch-only check would in
     /// practice never run again.
     private func scheduleUpdateChecks() {
-        checkForUpdates()
+        appUpdater.availableVersionPublisher
+            .sink { [weak self] version in self?.offerUpdate(version) }
+            .store(in: &cancellables)
+        appUpdater.checkSilently()
 
         Timer.publish(every: Self.updateCheckInterval, on: .main, in: .common)
             .autoconnect()
-            .sink { [weak self] _ in self?.checkForUpdates() }
+            .sink { [weak self] _ in self?.appUpdater.checkSilently() }
             .store(in: &cancellables)
     }
 
-    private func checkForUpdates() {
-        Task {
-            let update = await updateChecker.latestUpdate()
-            let isDismissed = update?.version == defaults.string(forKey: Self.dismissedUpdateKey)
-            availableUpdate = isDismissed ? nil : update
-        }
+    private func offerUpdate(_ version: String?) {
+        let isDismissed = version == defaults.string(forKey: Self.dismissedUpdateKey)
+        availableUpdate = isDismissed ? nil : version
     }
 
     private func bindAppearanceChanges() {

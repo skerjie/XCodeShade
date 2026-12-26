@@ -61,6 +61,12 @@ struct SettingsPage: View {
                 }
                 Section {
                     LabeledContent {
+                        Button(.checkNow, action: coordinator.checkForUpdates)
+                    } label: {
+                        Text(.updates)
+                        Text(.updatesCaption)
+                    }
+                    LabeledContent {
                         Button {
                             coordinator.copyDiagnostics()
                             didCopy = true

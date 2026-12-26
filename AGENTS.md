@@ -5,6 +5,9 @@ macOS menu bar utility (agent app, no Dock icon) that switches Xcode editor them
 ## Commands
 
 ```bash
+# Fetch Sparkle; needed once and after changing Tuist/Package.swift
+tuist install
+
 # Regenerate .xcodeproj and .xcworkspace from Project.swift
 tuist generate
 
@@ -12,13 +15,13 @@ tuist generate
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' build
 
 # Run unit tests
-xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' -derivedDataPath Derived/Test test
+xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' test
 
 # Open in Xcode
 open XCodeShade.xcworkspace
 
-# Build, sign, notarize and staple a distributable build
-./scripts/release.sh
+# Build, sign, notarize and staple a distributable build, write appcast.xml
+./scripts/release.sh notes.md
 
 # Regenerate the app icon after editing the generator
 swift scripts/generate-appicon.swift XCodeShade/Resources/Assets.xcassets/AppIcon.appiconset
@@ -38,7 +41,7 @@ XCodeShade/Sources/
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
 │   ├── AppearanceMonitor.swift  # System appearance observer (DistributedNotificationCenter)
-│   └── UpdateChecker.swift      # GitHub Releases lookup for a newer version
+│   └── AppUpdater.swift         # Sparkle behind the panel's update row
 ├── Coordination/
 │   └── ThemeCoordinator.swift   # @MainActor state owner + appearance/theme synchronization
 └── Views/
@@ -56,9 +59,10 @@ XCodeShade/Tests/
 
 scripts/
 ├── generate-appicon.swift       # Draws AppIcon.appiconset from code
-└── release.sh                   # Release build -> Developer ID -> notarize -> staple
+└── release.sh                   # Release build -> Developer ID -> notarize -> staple -> appcast.xml
 
 .github/workflows/ci.yml         # Build + tests on every push and pull request
+appcast.xml                      # Sparkle feed, written by release.sh; never edit by hand
 Casks/xcodeshade.rb              # Homebrew Cask, installed from this repo as a tap; update on every release
 ```
 
@@ -119,7 +123,7 @@ key immediately, with no `IDEAppearance` nudge.
 
 - Themes are never stored here; the source of truth is Xcode's preferences.
 - `didShowWelcome` — the first-launch window was shown.
-- `dismissedUpdateVersion` — the release whose Download row the user hid. A newer one shows again.
+- `dismissedUpdateVersion` — the release whose Update row the user hid. A newer one shows again.
 - Launch at Login is not a preference key: it is `SMAppService.mainApp`, owned by macOS.
 
 ## Why auto-switch can fail (and what was fixed)
@@ -179,24 +183,31 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 11. `DVTWorkspaceThemeSettings` that cannot be decoded is left alone. Treating it as empty
     would erase the other slot on the next write.
 
-## Update Check
+## Updates
 
-- `UpdateChecker` reads `https://api.github.com/repos/skerjie/XCodeShade/releases/latest`
-  on launch and every 24h, and compares `tag_name` against `CFBundleShortVersionString`.
-- Every failure is silent: no network, rate limiting, a private repository (404) and
-  "no releases yet" must all look identical to "no update".
-- Versions are compared component-wise as integers. String comparison would rank 1.9
-  above 1.10.
-- The release URL is used with `NSWorkspace.open`, so its scheme and host are checked
-  before use.
-- There is no Sparkle and no auto-install: Homebrew Cask is the intended update path,
-  and this check only covers people who downloaded the zip directly.
+- Sparkle 2 (`Tuist/Package.swift`, exact version) downloads, verifies, installs and relaunches.
+  The feed is `appcast.xml` on `main`, read from raw.githubusercontent.com.
+- Sparkle's scheduled checks and silent installs are off in `Info.plist`: they would open
+  windows on their own. `ThemeCoordinator` calls `checkSilently()` at launch and every 24h
+  (a Sparkle probe without UI), which only fills the panel's Update row. Update and
+  Settings → Check Now open Sparkle's window.
+- A failed silent check is only logged and must look like "no update".
+- Sparkle compares `CFBundleVersion`, so raise it in every release together with
+  `CFBundleShortVersionString`.
+- Updates are signed with the EdDSA key in the login keychain, account `XCodeShade`; the
+  public half is `SUPublicEDKey`. `release.sh` stops when they do not match. Never commit
+  the private key.
+- Release order: `release.sh`, then the GitHub release with the zip, then push `appcast.xml`
+  and the cask. Pushing the feed first would offer an archive that does not exist yet.
+- Versions 1.0.0 and 1.0.1 have no Sparkle. They read the GitHub releases API and open the
+  release page, so keep publishing GitHub releases with `vX.Y.Z` tags.
 
 ## Signing
 
 - Debug uses automatic signing so local runs stay painless.
 - Release is manual, `Developer ID Application`, team `QMNXFRSMX5`, hardened runtime on —
   all three are required for notarization.
+- Sparkle's helpers arrive ad-hoc signed; `release.sh` re-signs them from the inside out.
 - `release.sh` signs with the entitlements *file*. Xcode adds `get-task-allow` to the build it
   signs itself, and notarization rejects that, so never use `--preserve-metadata=entitlements`.
 - `scripts/release.sh` expects a notarytool keychain profile named `XCodeShade`; create it
@@ -204,6 +215,9 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 
 ## Constraints / Gotchas
 
+- Do not put the test build under `~/Documents` (such as `-derivedDataPath Derived/Test`):
+  the test host loads `Sparkle.framework` from there and hangs in dyld until someone answers
+  the macOS prompt for access to Documents.
 - App Sandbox is intentionally disabled to access Xcode preferences and bundled themes.
 - `SMAppService.mainApp.register()` needs a properly signed bundle. It fails with
   "Operation not permitted" for unsigned or ad-hoc builds, so Launch at Login can only be

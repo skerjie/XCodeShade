@@ -33,7 +33,9 @@ jobs:
             tuist = "4.134.0"
 
       - name: Generate the project
-        run: tuist generate --no-open
+        run: |
+          tuist install
+          tuist generate --no-open
 
       # The runner has no signing certificate, so the build is signed ad hoc.
       - name: Build and test

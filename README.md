@@ -98,8 +98,12 @@ brew install --cask skerjie/xcodeshade/xcodeshade
 
 ### Update
 
-The panel shows a **Download** row when a new version is out. Replace the app in
-Applications with the new one, or run `brew upgrade --cask xcodeshade` if you used Homebrew.
+When a new version is out, the panel shows an **Update** button. Press it, and the app
+downloads the new version, checks its signature, replaces itself and starts again. To look for
+one yourself, open **Settings → Updates → Check Now**.
+
+Versions 1.0.0 and 1.0.1 cannot update themselves: replace the app in Applications by hand once,
+or run `brew upgrade --cask xcodeshade` if you used Homebrew.
 
 ### Uninstall
 
@@ -170,19 +174,20 @@ choice rather than resetting it.
 
 ## Privacy
 
-On launch and once a day the app asks the GitHub releases API whether a newer version
-exists, and shows a Download row in the panel if so. You can hide it until the next
-version. Nothing else leaves your machine, and any failure is silent. There is no
-auto-install and no analytics.
+On launch and once a day the app reads a [list of versions](appcast.xml) from GitHub, and shows
+an Update button in the panel if there is a newer one. You can hide it until the next version.
+Nothing is installed until you agree. Apart from these requests to GitHub, nothing leaves your
+machine, and there is no analytics. Updates are handled by [Sparkle](https://sparkle-project.org).
 
 ## Build
 
 You need Xcode 27 and [Tuist](https://tuist.dev).
 
 ```bash
+tuist install
 tuist generate
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' build
-xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' -derivedDataPath Derived/Test test
+xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' test
 ```
 
 The project is set up for the author's signing team. To build without it, add

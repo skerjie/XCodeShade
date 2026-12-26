@@ -99,8 +99,12 @@ brew install --cask skerjie/xcodeshade/xcodeshade
 
 ### Обновление
 
-Когда выходит новая версия, в панели появляется строка с кнопкой **Download**. Замените приложение
-в «Программах» новым или выполните `brew upgrade --cask xcodeshade`, если ставили через Homebrew.
+Когда выходит новая версия, в панели появляется кнопка **Update**. Нажмите её, и приложение само
+скачает новую версию, проверит подпись, заменит себя и перезапустится. Проверить вручную можно в
+**Settings → Updates → Check Now**.
+
+Версии 1.0.0 и 1.0.1 обновлять себя не умеют: один раз замените приложение в «Программах» вручную
+или выполните `brew upgrade --cask xcodeshade`, если ставили через Homebrew.
 
 ### Удаление
 
@@ -170,19 +174,20 @@ Xcode 27 и новее хранят оба слота в одном значен
 
 ## Конфиденциальность
 
-При запуске и раз в сутки приложение спрашивает у GitHub API, нет ли новой версии, и, если она
-есть, показывает в панели строку с кнопкой Download. Её можно скрыть до следующей версии. Больше
-ничего с вашего Mac не отправляется, а при любой ошибке проверки приложение просто молчит.
-Автоматической установки и аналитики нет.
+При запуске и раз в сутки приложение читает с GitHub [список версий](appcast.xml) и, если есть
+новая, показывает в панели кнопку Update. Её можно скрыть до следующей версии. Без вашего согласия
+ничего не устанавливается. Кроме этих запросов к GitHub, с вашего Mac ничего не отправляется,
+аналитики нет. За обновления отвечает [Sparkle](https://sparkle-project.org).
 
 ## Сборка
 
 Нужны Xcode 27 и [Tuist](https://tuist.dev).
 
 ```bash
+tuist install
 tuist generate
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' build
-xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' -derivedDataPath Derived/Test test
+xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' test
 ```
 
 В проекте указана команда подписи автора. Чтобы собрать без неё, добавьте к командам `xcodebuild`

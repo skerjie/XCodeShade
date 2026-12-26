@@ -422,12 +422,12 @@ private struct ThemesPage: View {
 
     @ViewBuilder
     private var updateRow: some View {
-        if let update = coordinator.availableUpdate {
+        if let version = coordinator.availableUpdate {
             HStack {
                 Image(systemName: "arrow.down.circle").foregroundStyle(.tint)
-                Text(.updateAvailable(version: update.version)).font(.callout)
+                Text(.updateAvailable(version: version)).font(.callout)
                 Spacer()
-                Button(.download) { NSWorkspace.shared.open(update.url) }
+                Button(.update, action: coordinator.checkForUpdates)
                     .actionButtonStyle()
                 Button(action: coordinator.dismissUpdate) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)

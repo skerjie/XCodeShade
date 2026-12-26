@@ -73,6 +73,18 @@
         }
       }
     },
+    "checkNow" : {
+      "comment" : "Button in Settings: look for a new version of the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Now"
+          }
+        }
+      }
+    },
     "choosingForDark" : {
       "comment" : "First of two sentences: a click in the list sets the Dark theme.",
       "extractionState" : "manual",
@@ -229,18 +241,6 @@
         }
       }
     },
-    "download" : {
-      "comment" : "Button: open the download page of the new version.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download"
-          }
-        }
-      }
-    },
     "fileMissing" : {
       "comment" : "Shown where a theme's preview would be when its file is gone.",
       "extractionState" : "manual",
@@ -254,7 +254,7 @@
       }
     },
     "hideUpdate" : {
-      "comment" : "Tooltip and VoiceOver label of the close button next to Download.",
+      "comment" : "Tooltip and VoiceOver label of the close button next to Update.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -769,6 +769,18 @@
         }
       }
     },
+    "update" : {
+      "comment" : "Button: download and install the new version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        }
+      }
+    },
     "updateAvailable" : {
       "comment" : "A new version of the app was released.",
       "extractionState" : "manual",
@@ -777,6 +789,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "XCodeShade %(version)@ is available"
+          }
+        }
+      }
+    },
+    "updates" : {
+      "comment" : "Settings row: new versions of the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates"
+          }
+        }
+      }
+    },
+    "updatesCaption" : {
+      "comment" : "Caption under Updates.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked at launch and once a day"
           }
         }
       }

@@ -17,9 +17,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.1</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.developer-tools</string>
     <key>LSMinimumSystemVersion</key>
@@ -28,5 +28,13 @@
     <true/>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Andrei Palonski. MIT License.</string>
+    <key>SUAllowsAutomaticUpdates</key>
+    <false/>
+    <key>SUEnableAutomaticChecks</key>
+    <false/>
+    <key>SUFeedURL</key>
+    <string>https://raw.githubusercontent.com/skerjie/XCodeShade/main/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>Q0ByEzP9Yllt8aPjahGwGsZbX5uKh0PWaOq4qVEHG04=</string>
 </dict>
 </plist>

@@ -492,7 +492,7 @@ extension ThemeService {
 
         return installedXcodes()
             .compactMap { Self.bundleVersion(ofApp: $0) }
-            .max(by: { UpdateChecker.isNewer($1, than: $0) })
+            .max(by: { $0.compare($1, options: .numeric) == .orderedAscending })
     }
 
     /// `xcode-select -p` gives Xcode.app/Contents/Developer.
