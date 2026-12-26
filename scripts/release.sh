@@ -47,9 +47,10 @@ xcodebuild \
     build
 
 echo "==> Signing"
-# No embedded frameworks, so signing the bundle itself is enough. --force replaces the
-# build's signature, so keep the entitlements it carried instead of signing without any.
-codesign --force --options runtime --timestamp --preserve-metadata=entitlements \
+# No embedded frameworks, so signing the bundle itself is enough. The entitlements come from
+# the source file, not from the build: Xcode adds get-task-allow there, which notarization rejects.
+codesign --force --options runtime --timestamp \
+    --entitlements XCodeShade/Resources/XCodeShade.entitlements \
     --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 
