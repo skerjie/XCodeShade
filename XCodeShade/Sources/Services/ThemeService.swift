@@ -375,9 +375,11 @@ final class ThemeService: ThemeServicing {
         process.standardError = FileHandle.nullDevice
 
         guard (try? process.run()) != nil else { return nil }
+        // Read before waiting: output larger than the pipe buffer would block the child on
+        // write, and waitUntilExit would then never return.
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
 
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
