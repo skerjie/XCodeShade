@@ -19,10 +19,10 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0.0) {
             menuBarPicture
-            Text("XCodeShade Is in Your Menu Bar")
+            Text(.welcomeTitle)
                 .font(.title2.weight(.semibold))
                 .padding(.top, 16.0)
-            Text("Click its icon to change Xcode themes. Light and Dark each keep their own theme.")
+            Text(.welcomeMessage)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 5.0)
@@ -32,7 +32,7 @@ struct WelcomeView: View {
                 .padding(.vertical, 9.0)
                 .background(.primary.opacity(PanelFill.resting), in: RoundedRectangle(cornerRadius: 9.0, style: .continuous))
                 .padding(.top, 16.0)
-            Button("Done", action: done)
+            Button(.done, action: done)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity, alignment: .trailing)

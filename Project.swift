@@ -13,6 +13,7 @@ let project = Project(
             sources: ["XCodeShade/Sources/**"],
             resources: [
                 "XCodeShade/Resources/Assets.xcassets",
+                "XCodeShade/Resources/Localizable.xcstrings",
                 "XCodeShade/Resources/Preview Content/**"
             ],
             entitlements: .file(path: "XCodeShade/Resources/XCodeShade.entitlements"),
@@ -21,6 +22,9 @@ let project = Project(
                     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
                     "DEVELOPMENT_TEAM": "QMNXFRSMX5",
                     "ENABLE_HARDENED_RUNTIME": "YES",
+                    "LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
+                    "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+                    "SWIFT_EMIT_LOC_STRINGS": "YES",
                     "SWIFT_VERSION": "6.0"
                 ],
                 configurations: [

@@ -23,7 +23,7 @@ final class ThemeCoordinator: ObservableObject {
     @Published private(set) var darkThemeID: String?
     @Published private(set) var isDarkMode: Bool
     /// Non-nil when the last Launch at Login change failed.
-    @Published private(set) var loginItemError: String?
+    @Published private(set) var loginItemError: LocalizedStringResource?
     @Published private(set) var xcodeVersion: String?
     @Published private(set) var xcodeAppearance: XcodeAppearance = .system
     @Published private(set) var hiddenClassicThemeCount = 0
@@ -138,13 +138,11 @@ final class ThemeCoordinator: ObservableObject {
             }
             // Registering succeeds without effect after the user turned the item off there.
             loginItemError = enabled && SMAppService.mainApp.status == .requiresApproval
-                ? "Allow XCodeShade in System Settings → General → Login Items."
+                ? .loginItemNeedsApproval
                 : nil
         } catch {
             logger.error("Login item update failed: \(error.localizedDescription, privacy: .public)")
-            loginItemError = enabled
-                ? "Couldn’t turn on. Move XCodeShade to Applications and try again."
-                : "Couldn’t turn off. Remove XCodeShade in System Settings → General → Login Items."
+            loginItemError = enabled ? .loginItemTurnOnFailed : .loginItemTurnOffFailed
         }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }

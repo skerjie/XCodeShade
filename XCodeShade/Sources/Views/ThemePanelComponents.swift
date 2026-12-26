@@ -9,7 +9,7 @@ extension ThemeCoordinator {
             return .palette(palette)
         }
 
-        return .placeholder(label: theme.fileURL == nil ? "Colors in Xcode" : nil)
+        return .placeholder(label: theme.fileURL == nil ? .colorsInXcode : nil)
     }
 }
 
@@ -40,6 +40,7 @@ struct SlotCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10.0, style: .continuous)
+        let name = themeName ?? String(localized: .slotNotSet)
 
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0.0) {
@@ -47,10 +48,10 @@ struct SlotCard: View {
                 Group {
                     HStack(spacing: 4.0) {
                         Image(systemName: isDark ? "moon" : "sun.max")
-                        Text(isDark ? "Dark" : "Light")
+                        Text(isDark ? .dark : .light)
                         Spacer(minLength: 4.0)
                         if isInUse {
-                            Text("In use")
+                            Text(.slotInUse)
                                 .fontWeight(.medium)
                                 .foregroundStyle(.primary)
                                 .padding(.horizontal, 6.0)
@@ -60,12 +61,12 @@ struct SlotCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.top, 8.0)
-                    Text(themeName ?? "Not set")
+                    Text(name)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(themeName == nil ? .secondary : .primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .help(themeName ?? "")
+                        .help(name)
                 }
                 .padding(.horizontal, 3.0)
             }
@@ -77,7 +78,8 @@ struct SlotCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(isDark ? "Dark" : "Light") theme, \(themeName ?? "not set")\(isInUse ? ", in use" : "")")
+        .accessibilityLabel(Text(isDark ? .slotDarkTheme(name: name) : .slotLightTheme(name: name)))
+        .accessibilityValue(isInUse ? Text(.slotInUse) : Text(verbatim: ""))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
@@ -92,10 +94,10 @@ struct SlotBadges: View {
     var body: some View {
         HStack(spacing: 3.0) {
             if isLight {
-                Image(systemName: "sun.max").accessibilityLabel("Light theme")
+                Image(systemName: "sun.max").accessibilityLabel(Text(.lightTheme))
             }
             if isDark {
-                Image(systemName: "moon").accessibilityLabel("Dark theme")
+                Image(systemName: "moon").accessibilityLabel(Text(.darkTheme))
             }
         }
         .font(.system(size: 11.0))
@@ -210,7 +212,7 @@ struct MissingThemeRow: View {
         HStack(spacing: 10.0) {
             ThemePreview(content: .missing, style: .compact)
             ThemeName(name: name, query: "", isChecked: isChecked)
-            Text("File missing").font(.subheadline)
+            Text(.fileMissing).font(.subheadline)
             SlotBadges(isLight: isLight, isDark: isDark)
             if isChecked {
                 Checkmark()
@@ -275,8 +277,8 @@ struct NoticeView<Actions: View>: View {
 
     let systemImage: String
     let tint: Color
-    let title: String
-    let message: String
+    let title: LocalizedStringResource
+    let message: LocalizedStringResource
     @ViewBuilder let actions: Actions
 
     var body: some View {

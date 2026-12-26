@@ -135,12 +135,16 @@ private struct ThemesPage: View {
     }
 
     private var chosenSlotHint: some View {
-        let slot = choosesDark ? "Dark" : "Light"
-        let effect = choosesDark == coordinator.isDarkSlotInUse
-            ? "Applies to Xcode right away."
-            : "Applies when macOS switches to \(slot)."
+        let effect: LocalizedStringResource = if choosesDark == coordinator.isDarkSlotInUse {
+            .appliesNow
+        } else {
+            choosesDark ? .appliesWhenDark : .appliesWhenLight
+        }
+        let slot = Text(choosesDark ? .choosingForDark : .choosingForLight)
+            .fontWeight(.semibold)
+            .foregroundStyle(.primary)
 
-        return (Text("Choosing for \(slot). ").fontWeight(.semibold).foregroundStyle(.primary) + Text(effect))
+        return (slot + Text(verbatim: " ") + Text(effect))
             .font(.subheadline)
             .foregroundStyle(.secondary)
     }
@@ -148,10 +152,10 @@ private struct ThemesPage: View {
     /// Invisible, so the shortcuts work whatever the footer shows.
     private var shortcuts: some View {
         ZStack {
-            Button("Choose Light") { choosesDark = false }.keyboardShortcut("1")
-            Button("Choose Dark") { choosesDark = true }.keyboardShortcut("2")
-            Button("Settings", action: openSettings).keyboardShortcut(",")
-            Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button(.light) { choosesDark = false }.keyboardShortcut("1")
+            Button(.dark) { choosesDark = true }.keyboardShortcut("2")
+            Button(.settings, action: openSettings).keyboardShortcut(",")
+            Button(.quit) { NSApp.terminate(nil) }.keyboardShortcut("q")
         }
         .opacity(0.0)
         .accessibilityHidden(true)
@@ -171,19 +175,18 @@ private struct ThemesPage: View {
             NoticeView(
                 systemImage: "exclamationmark.triangle",
                 tint: .orange,
-                title: "“\(Self.displayName(forMissing: themeID))” is missing",
-                message: "Its file was deleted or renamed. Choose another theme below, or put the file back and refresh."
+                title: .missingTitle(name: Self.displayName(forMissing: themeID)),
+                message: .missingMessage
             ) {
-                Button("Refresh") { coordinator.refreshThemes() }
+                Button(.refresh) { coordinator.refreshThemes() }
             }
         } else if coordinator.xcodeAppearance != .system {
             let pinnedDark = coordinator.xcodeAppearance == .dark
             NoticeView(
                 systemImage: "pin",
                 tint: .orange,
-                title: "Xcode is always \(pinnedDark ? "Dark" : "Light")",
-                message: "It ignores the macOS appearance, so your \(pinnedDark ? "Light" : "Dark") theme won’t show. "
-                    + "To follow macOS, open Xcode Settings and set Appearance to System."
+                title: pinnedDark ? .pinnedDarkTitle : .pinnedLightTitle,
+                message: pinnedDark ? .pinnedDarkMessage : .pinnedLightMessage
             ) {
                 EmptyView()
             }
@@ -197,7 +200,7 @@ private struct ThemesPage: View {
 
         return HStack(spacing: 6.0) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Search", text: $query)
+            TextField(text: $query, prompt: Text(.search)) { Text(.search) }
                 .textFieldStyle(.plain)
                 .focused($isSearchFocused)
                 .onKeyPress(.downArrow) { moveHighlight(by: 1) }
@@ -208,7 +211,7 @@ private struct ThemesPage: View {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tertiary)
-                    .accessibilityLabel("Clear search")
+                    .accessibilityLabel(Text(.clearSearch))
             }
         }
         .padding(.horizontal, 8.0)
@@ -228,13 +231,13 @@ private struct ThemesPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0.0) {
                     if !custom.isEmpty || (query.isEmpty && (coordinator.hiddenClassicThemeCount > 0 || !missingThemeIDs.isEmpty)) {
-                        sectionHeader("Custom")
+                        sectionHeader(.sectionCustom)
                         importNotice
                         missingRows
                         ForEach(custom) { theme in row(theme) }
                     }
                     if !builtIn.isEmpty {
-                        sectionHeader(presetsOnly ? "Presets" : "Built-in")
+                        sectionHeader(presetsOnly ? .sectionPresets : .sectionBuiltIn)
                         if presetsOnly {
                             presetGrid(builtIn)
                         } else {
@@ -242,7 +245,7 @@ private struct ThemesPage: View {
                         }
                     }
                     if filteredThemes.isEmpty {
-                        Text("No themes match “\(query)”")
+                        Text(.noMatches(query: query))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 40.0)
@@ -272,7 +275,7 @@ private struct ThemesPage: View {
         }
     }
 
-    private func sectionHeader(_ title: String) -> some View {
+    private func sectionHeader(_ title: LocalizedStringResource) -> some View {
         Text(title)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
@@ -338,9 +341,9 @@ private struct ThemesPage: View {
 
     @ViewBuilder
     private func assignMenu(_ theme: XcodeTheme) -> some View {
-        Button("Use for Light") { coordinator.setLightTheme(theme) }
-        Button("Use for Dark") { coordinator.setDarkTheme(theme) }
-        Button("Use for Both") { coordinator.setThemeForBothAppearances(theme) }
+        Button(.useForLight) { coordinator.setLightTheme(theme) }
+        Button(.useForDark) { coordinator.setDarkTheme(theme) }
+        Button(.useForBoth) { coordinator.setThemeForBothAppearances(theme) }
     }
 
     @ViewBuilder
@@ -350,12 +353,11 @@ private struct ThemesPage: View {
             NoticeView(
                 systemImage: "info.circle",
                 tint: .secondary,
-                title: count == 1 ? "1 theme needs importing" : "\(count) themes need importing",
-                message: "Xcode \(coordinator.xcodeVersion ?? "26+") lists only imported themes. "
-                    + "In Xcode, go to Settings → Appearance → Choose → Import… and select them."
+                title: .importTitle(count: count),
+                message: .importMessage(version: coordinator.xcodeVersion ?? "26+")
             ) {
-                Button("Show in Finder") { UserThemesFolder.reveal() }
-                Button("Refresh") { coordinator.refreshThemes() }
+                Button(.showInFinder) { UserThemesFolder.reveal() }
+                Button(.refresh) { coordinator.refreshThemes() }
             }
             .padding(.horizontal, 3.0)
             .padding(.bottom, 6.0)
@@ -364,13 +366,13 @@ private struct ThemesPage: View {
 
     private var keyboardHints: some View {
         HStack(spacing: 0.0) {
-            hint("↑ ↓", "Move")
+            hint("↑ ↓", .hintMove)
             Spacer()
-            hint("↩", "Apply")
+            hint("↩", .hintApply)
             Spacer()
-            hint("⌘1 ⌘2", "Slot")
+            hint("⌘1 ⌘2", .hintSlot)
             Spacer()
-            hint("esc", "Clear")
+            hint("esc", .hintClear)
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
@@ -379,7 +381,7 @@ private struct ThemesPage: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func hint(_ keys: String, _ action: String) -> some View {
+    private func hint(_ keys: String, _ action: LocalizedStringResource) -> some View {
         HStack(spacing: 5.0) {
             Text(keys)
                 .foregroundStyle(.primary)
@@ -396,17 +398,17 @@ private struct ThemesPage: View {
             Image(systemName: coordinator.xcodeVersion == nil ? "questionmark.app.dashed" : "tray")
                 .font(.system(size: 30.0))
                 .foregroundStyle(.secondary)
-            Text(coordinator.xcodeVersion == nil ? "Xcode Not Found" : "No Themes Found")
+            Text(coordinator.xcodeVersion == nil ? .xcodeNotFoundTitle : .noThemesTitle)
                 .font(.title3.weight(.semibold))
             Text(coordinator.xcodeVersion == nil
-                 ? "Install Xcode, or point xcode-select at it, then check again."
-                 : "Add theme files to your user themes folder, then check again.")
+                 ? .xcodeNotFoundMessage
+                 : .noThemesMessage)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             HStack {
-                Button("Show Folder") { UserThemesFolder.reveal() }
-                Button("Check Again") { coordinator.refreshThemes() }
+                Button(.showFolder) { UserThemesFolder.reveal() }
+                Button(.checkAgain) { coordinator.refreshThemes() }
                     .buttonStyle(.borderedProminent)
             }
             .padding(.top, 4.0)
@@ -421,13 +423,13 @@ private struct ThemesPage: View {
         if let update = coordinator.availableUpdate {
             HStack {
                 Image(systemName: "arrow.down.circle").foregroundStyle(.tint)
-                Text("XCodeShade \(update.version) is available").font(.callout)
+                Text(.updateAvailable(version: update.version)).font(.callout)
                 Spacer()
-                Button("Download") { NSWorkspace.shared.open(update.url) }
+                Button(.download) { NSWorkspace.shared.open(update.url) }
                 Button(action: coordinator.dismissUpdate) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
-                    .help("Hide until the next version")
-                    .accessibilityLabel("Hide until the next version")
+                    .help(Text(.hideUpdate))
+                    .accessibilityLabel(Text(.hideUpdate))
             }
             .padding(.horizontal, 15.0)
             .frame(height: 40.0)
@@ -437,13 +439,13 @@ private struct ThemesPage: View {
 
     private var footer: some View {
         HStack {
-            Button(action: openSettings) { Label("Settings", systemImage: "slider.horizontal.3") }
+            Button(action: openSettings) { Label(.settings, systemImage: "slider.horizontal.3") }
             Spacer()
             if let version = coordinator.xcodeVersion {
-                Text("Xcode \(version)").font(.subheadline).foregroundStyle(.secondary)
+                Text(.xcodeVersion(version: version)).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
+            Button(.quit) { NSApp.terminate(nil) }
         }
         .buttonStyle(.borderless)
         .foregroundStyle(.primary)

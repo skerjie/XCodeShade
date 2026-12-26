@@ -1,0 +1,882 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "appliesNow" : {
+      "comment" : "Second of two sentences, after \"Choosing for Light.\"",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to Xcode right away."
+          }
+        }
+      }
+    },
+    "appliesWhenDark" : {
+      "comment" : "Second of two sentences, after \"Choosing for Dark.\"",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies when macOS switches to Dark."
+          }
+        }
+      }
+    },
+    "appliesWhenLight" : {
+      "comment" : "Second of two sentences, after \"Choosing for Light.\"",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies when macOS switches to Light."
+          }
+        }
+      }
+    },
+    "appVersion" : {
+      "comment" : "Version of this app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %(number)@"
+          }
+        }
+      }
+    },
+    "backToThemes" : {
+      "comment" : "Back button: return to the list of themes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Themes"
+          }
+        }
+      }
+    },
+    "checkAgain" : {
+      "comment" : "Button: look for Xcode and themes again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Again"
+          }
+        }
+      }
+    },
+    "choosingForDark" : {
+      "comment" : "First of two sentences: a click in the list sets the Dark theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing for Dark."
+          }
+        }
+      }
+    },
+    "choosingForLight" : {
+      "comment" : "First of two sentences: a click in the list sets the Light theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing for Light."
+          }
+        }
+      }
+    },
+    "clearSearch" : {
+      "comment" : "VoiceOver label of the button in the search field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        }
+      }
+    },
+    "colorsInXcode" : {
+      "comment" : "Shown instead of a preview: the colors of this preset cannot be read outside Xcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colors in Xcode"
+          }
+        }
+      }
+    },
+    "copied" : {
+      "comment" : "Replaces \"Copy\" for two seconds after a click.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        }
+      }
+    },
+    "copy" : {
+      "comment" : "Button: copy diagnostics to the clipboard.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "customThemes" : {
+      "comment" : "Settings row: the folder with the user's themes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom themes"
+          }
+        }
+      }
+    },
+    "customThemesCaption" : {
+      "comment" : "Caption under \"Custom themes\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files you add appear after a refresh"
+          }
+        }
+      }
+    },
+    "dark" : {
+      "comment" : "Name of the dark appearance, as in macOS System Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        }
+      }
+    },
+    "darkTheme" : {
+      "comment" : "VoiceOver label of the moon mark: the theme is used for Dark.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark theme"
+          }
+        }
+      }
+    },
+    "diagnostics" : {
+      "comment" : "Settings row with a Copy button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        }
+      }
+    },
+    "diagnosticsCaption" : {
+      "comment" : "Caption under \"Diagnostics\": what Copy puts on the clipboard.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode version and theme preferences for bug reports"
+          }
+        }
+      }
+    },
+    "done" : {
+      "comment" : "Button that closes the first launch window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "download" : {
+      "comment" : "Button: open the download page of the new version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
+          }
+        }
+      }
+    },
+    "fileMissing" : {
+      "comment" : "Shown where a theme's preview would be when its file is gone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File missing"
+          }
+        }
+      }
+    },
+    "hideUpdate" : {
+      "comment" : "Tooltip and VoiceOver label of the close button next to Download.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide until the next version"
+          }
+        }
+      }
+    },
+    "hintApply" : {
+      "comment" : "Hint next to the Return key: use the highlighted theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply"
+          }
+        }
+      }
+    },
+    "hintClear" : {
+      "comment" : "Hint next to the Esc key: clear the search.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        }
+      }
+    },
+    "hintMove" : {
+      "comment" : "Hint next to the arrow keys: move through the list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "hintSlot" : {
+      "comment" : "Hint next to ⌘1 ⌘2: switch between the Light and Dark card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slot"
+          }
+        }
+      }
+    },
+    "importMessage" : {
+      "comment" : "Notice text. The path consists of names from Xcode's settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode %(version)@ lists only imported themes. In Xcode, go to Settings → Appearance → Choose → Import… and select them."
+          }
+        }
+      }
+    },
+    "importTitle" : {
+      "comment" : "Notice title: classic theme files that this Xcode does not list yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(count)lld theme needs importing"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(count)lld themes need importing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "launchAtLogin" : {
+      "comment" : "Switch: start the app when the user logs in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launch at Login"
+          }
+        }
+      }
+    },
+    "light" : {
+      "comment" : "Name of the light appearance, as in macOS System Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        }
+      }
+    },
+    "lightTheme" : {
+      "comment" : "VoiceOver label of the sun mark: the theme is used for Light.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light theme"
+          }
+        }
+      }
+    },
+    "loginItemNeedsApproval" : {
+      "comment" : "Shown under Launch at Login when macOS waits for the user's approval.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow XCodeShade in System Settings → General → Login Items."
+          }
+        }
+      }
+    },
+    "loginItemTurnOffFailed" : {
+      "comment" : "Error under Launch at Login. The path consists of names from macOS System Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t turn off. Remove XCodeShade in System Settings → General → Login Items."
+          }
+        }
+      }
+    },
+    "loginItemTurnOnFailed" : {
+      "comment" : "Error under Launch at Login. Applications is the folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t turn on. Move XCodeShade to Applications and try again."
+          }
+        }
+      }
+    },
+    "menuBarUpdateAvailable" : {
+      "comment" : "VoiceOver label of the menu bar icon while a new version is available.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XCodeShade, update available"
+          }
+        }
+      }
+    },
+    "missingMessage" : {
+      "comment" : "Notice text under the name of a missing theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its file was deleted or renamed. Choose another theme below, or put the file back and refresh."
+          }
+        }
+      }
+    },
+    "missingTitle" : {
+      "comment" : "Notice title. The argument is a theme name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%(name)@” is missing"
+          }
+        }
+      }
+    },
+    "mitLicense" : {
+      "comment" : "Name of the license the app is published under.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MIT License"
+          }
+        }
+      }
+    },
+    "noMatches" : {
+      "comment" : "Shown instead of the list when a search finds nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No themes match “%(query)@”"
+          }
+        }
+      }
+    },
+    "noThemesMessage" : {
+      "comment" : "Text of the empty panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add theme files to your user themes folder, then check again."
+          }
+        }
+      }
+    },
+    "noThemesTitle" : {
+      "comment" : "Title of the empty panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Themes Found"
+          }
+        }
+      }
+    },
+    "pinnedDarkMessage" : {
+      "comment" : "Notice text. \"It\" is Xcode. Appearance and System are names from Xcode's settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It ignores the macOS appearance, so your Light theme won’t show. To follow macOS, open Xcode Settings and set Appearance to System."
+          }
+        }
+      }
+    },
+    "pinnedDarkTitle" : {
+      "comment" : "Notice title: Xcode's own Appearance setting is Dark.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode is always Dark"
+          }
+        }
+      }
+    },
+    "pinnedLightMessage" : {
+      "comment" : "Notice text. \"It\" is Xcode. Appearance and System are names from Xcode's settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It ignores the macOS appearance, so your Dark theme won’t show. To follow macOS, open Xcode Settings and set Appearance to System."
+          }
+        }
+      }
+    },
+    "pinnedLightTitle" : {
+      "comment" : "Notice title: Xcode's own Appearance setting is Light.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode is always Light"
+          }
+        }
+      }
+    },
+    "quit" : {
+      "comment" : "Button: quit the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit"
+          }
+        }
+      }
+    },
+    "refresh" : {
+      "comment" : "Button: read the themes from disk again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        }
+      }
+    },
+    "search" : {
+      "comment" : "Placeholder of the theme search field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        }
+      }
+    },
+    "sectionBuiltIn" : {
+      "comment" : "Header above the themes that ship with older versions of Xcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in"
+          }
+        }
+      }
+    },
+    "sectionCustom" : {
+      "comment" : "Header above the user's own themes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        }
+      }
+    },
+    "sectionPresets" : {
+      "comment" : "Header above the themes built into Xcode 26 and later, named as in Xcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presets"
+          }
+        }
+      }
+    },
+    "settings" : {
+      "comment" : "Button that opens the settings page, and the title of that page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "showFolder" : {
+      "comment" : "Button: open the folder with the user's themes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Folder"
+          }
+        }
+      }
+    },
+    "showInFinder" : {
+      "comment" : "Button: open the folder with the user's themes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        }
+      }
+    },
+    "slotDarkTheme" : {
+      "comment" : "VoiceOver label of the Dark card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark theme, %(name)@"
+          }
+        }
+      }
+    },
+    "slotInUse" : {
+      "comment" : "Badge on the card of the theme Xcode shows right now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In use"
+          }
+        }
+      }
+    },
+    "slotLightTheme" : {
+      "comment" : "VoiceOver label of the Light card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light theme, %(name)@"
+          }
+        }
+      }
+    },
+    "slotNotSet" : {
+      "comment" : "Shown instead of a theme name when no theme was chosen for an appearance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
+          }
+        }
+      }
+    },
+    "themeCount" : {
+      "comment" : "Caption under \"Theme list\" when no Xcode was found.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(count)lld theme"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(count)lld themes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "themeCountFromXcode" : {
+      "comment" : "Caption under \"Theme list\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(count)lld theme from Xcode %(version)@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%(count)lld themes from Xcode %(version)@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "themeList" : {
+      "comment" : "Settings row with a Refresh button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme list"
+          }
+        }
+      }
+    },
+    "updateAvailable" : {
+      "comment" : "A new version of the app was released.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XCodeShade %(version)@ is available"
+          }
+        }
+      }
+    },
+    "useForBoth" : {
+      "comment" : "Context menu of a theme: use it for Light and Dark.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use for Both"
+          }
+        }
+      }
+    },
+    "useForDark" : {
+      "comment" : "Context menu of a theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use for Dark"
+          }
+        }
+      }
+    },
+    "useForLight" : {
+      "comment" : "Context menu of a theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use for Light"
+          }
+        }
+      }
+    },
+    "welcomeMessage" : {
+      "comment" : "Text of the window shown on first launch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click its icon to change Xcode themes. Light and Dark each keep their own theme."
+          }
+        }
+      }
+    },
+    "welcomeTitle" : {
+      "comment" : "Title of the window shown on first launch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XCodeShade Is in Your Menu Bar"
+          }
+        }
+      }
+    },
+    "xcodeNotFoundMessage" : {
+      "comment" : "xcode-select is a command and is not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Install Xcode, or point xcode-select at it, then check again."
+          }
+        }
+      }
+    },
+    "xcodeNotFoundTitle" : {
+      "comment" : "Title of the empty panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode Not Found"
+          }
+        }
+      }
+    },
+    "xcodeVersion" : {
+      "comment" : "Name and version of the active Xcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xcode %(version)@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.1"
+}

@@ -18,7 +18,7 @@ struct ThemePreview: View {
     enum Content {
         case palette(ThemePalette)
         /// Xcode 26+ presets keep their colors inside Xcode; nil label for unreadable files.
-        case placeholder(label: String?)
+        case placeholder(label: LocalizedStringResource?)
         case missing
     }
 
@@ -107,15 +107,15 @@ struct ThemePreview: View {
 
         return VStack(alignment: .leading, spacing: 0.0) {
             Group {
-                Text("// preview").foregroundStyle(role(palette.comment))
-                Text("let").foregroundStyle(role(palette.keyword))
-                    + Text(" shade: ").foregroundStyle(plain)
-                    + Text("Theme").foregroundStyle(role(palette.type))
-                Text("  = load(").foregroundStyle(plain)
-                    + Text("\"Dusk\"").foregroundStyle(role(palette.string))
-                    + Text(")").foregroundStyle(plain)
-                Text("return").foregroundStyle(role(palette.keyword))
-                    + Text(" shade").foregroundStyle(plain)
+                Text(verbatim: "// preview").foregroundStyle(role(palette.comment))
+                Text(verbatim: "let").foregroundStyle(role(palette.keyword))
+                    + Text(verbatim: " shade: ").foregroundStyle(plain)
+                    + Text(verbatim: "Theme").foregroundStyle(role(palette.type))
+                Text(verbatim: "  = load(").foregroundStyle(plain)
+                    + Text(verbatim: "\"Dusk\"").foregroundStyle(role(palette.string))
+                    + Text(verbatim: ")").foregroundStyle(plain)
+                Text(verbatim: "return").foregroundStyle(role(palette.keyword))
+                    + Text(verbatim: " shade").foregroundStyle(plain)
             }
             .frame(height: Constants.codeLineHeight)
         }
@@ -127,19 +127,19 @@ struct ThemePreview: View {
     }
 
     @ViewBuilder
-    private func placeholder(label: String?) -> some View {
+    private func placeholder(label: LocalizedStringResource?) -> some View {
         ZStack {
             Rectangle().fill(.fill.tertiary)
             if style != .compact {
                 VStack(spacing: 4.0) {
-                    Text("{ }").font(.system(size: 20.0, weight: .medium, design: .monospaced))
+                    Text(verbatim: "{ }").font(.system(size: 20.0, weight: .medium, design: .monospaced))
                     if let label {
                         Text(label).font(.subheadline)
                     }
                 }
                 .foregroundStyle(.secondary)
             } else {
-                Text("{ }").font(.system(size: 10.0, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
+                Text(verbatim: "{ }").font(.system(size: 10.0, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
             }
         }
     }
@@ -151,7 +151,7 @@ struct ThemePreview: View {
             if style != .compact {
                 VStack(spacing: 5.0) {
                     Image(systemName: "exclamationmark.triangle").font(.title3).foregroundStyle(.orange)
-                    Text("File missing").font(.subheadline).foregroundStyle(.secondary)
+                    Text(.fileMissing).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
         }

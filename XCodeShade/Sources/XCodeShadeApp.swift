@@ -11,7 +11,7 @@ struct XCodeShadeApp: App {
         } label: {
             // The label is drawn at launch, before the panel ever opens.
             Image(coordinator.availableUpdate == nil ? "MenuBarIcon" : "MenuBarIconUpdate")
-                .accessibilityLabel(coordinator.availableUpdate == nil ? "XCodeShade" : "XCodeShade, update available")
+                .accessibilityLabel(coordinator.availableUpdate == nil ? Text(verbatim: "XCodeShade") : Text(.menuBarUpdateAvailable))
                 .onAppear { WelcomeWindow.showIfNeeded(coordinator: coordinator) }
         }
         .menuBarExtraStyle(.window)

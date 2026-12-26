@@ -954,6 +954,28 @@ struct ThemeServiceTests {
     }
 }
 
+// MARK: - LocalizationTests
+struct LocalizationTests {
+
+    /// A wrong table, bundle or placeholder shows up as the key or as a raw format.
+    @Test func catalogStrings_resolveWithTheirArguments() {
+        let english = Locale(identifier: "en")
+        func text(_ resource: LocalizedStringResource) -> String {
+            var resource = resource
+            resource.locale = english
+
+            return String(localized: resource)
+        }
+
+        #expect(text(.refresh) == "Refresh")
+        #expect(text(.missingTitle(name: "Dusk")) == "“Dusk” is missing")
+        #expect(text(.importTitle(count: 1)) == "1 theme needs importing")
+        #expect(text(.importTitle(count: 12)) == "12 themes need importing")
+        #expect(text(.themeCountFromXcode(count: 1, version: "27.3")) == "1 theme from Xcode 27.3")
+        #expect(text(.themeCountFromXcode(count: 41, version: "16.4")) == "41 themes from Xcode 16.4")
+    }
+}
+
 // MARK: - WorkspaceThemeTests
 struct WorkspaceThemeTests {
 
