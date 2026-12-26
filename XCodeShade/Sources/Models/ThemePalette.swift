@@ -40,7 +40,7 @@ struct ThemePalette {
     /// Keyword, type, string and comment, in the order the preview draws them.
     var syntax: [NSColor?] { [keyword, type, string, comment] }
 
-    /// Reads a classic `.xccolortheme` / `.dvtcolortheme` plist, or an Xcode 26+
+    /// Reads a classic `.xccolortheme` / `.dvtcolortheme` plist, or an Xcode 27+
     /// `.xcworkspacecolortheme` JSON file. Nil when the file has no background or none
     /// of the four syntax colors, since such a preview would not tell themes apart.
     init?(contentsOf url: URL) {
@@ -109,7 +109,7 @@ struct ThemePalette {
         )
     }
 
-    /// Xcode 26+ stores a color as OKLCH: `lightness` and `chroma` as `{"exact": …}`,
+    /// Xcode 27+ stores a color as OKLCH: `lightness` and `chroma` as `{"exact": …}`,
     /// `hue` as `{"radians": …}`. Other encodings are not handled and yield nil.
     private static func workspaceColor(_ value: Any?) -> NSColor? {
         guard

@@ -5,13 +5,13 @@ struct XcodeTheme: Identifiable, Hashable {
 
     /// What Xcode stores in a slot for this theme: the file name of a classic theme
     /// (e.g. "Default (Dark).xccolortheme"), or the preset name / saved recipe id of an
-    /// Xcode 26+ theme (see `WorkspaceThemeSelection.preferenceValue`).
+    /// Xcode 27+ theme (see `WorkspaceThemeSelection.preferenceValue`).
     let preferenceValue: String
 
     /// Human-readable name derived from filename without extension.
     let displayName: String
 
-    /// The theme file on disk; nil for Xcode 26+ presets, which ship inside Xcode.
+    /// The theme file on disk; nil for Xcode 27+ presets, which ship inside Xcode.
     let fileURL: URL?
 
     /// Whether this theme ships with Xcode (true) or lives in user directory (false).
@@ -29,7 +29,7 @@ struct XcodeTheme: Identifiable, Hashable {
         self.displayName = fileURL.deletingPathExtension().lastPathComponent
     }
 
-    /// An Xcode 26+ theme: a preset, or a custom `.xcworkspacecolortheme` file.
+    /// An Xcode 27+ theme: a preset, or a custom `.xcworkspacecolortheme` file.
     init(displayName: String, selection: WorkspaceThemeSelection, fileURL: URL?) {
         self.preferenceValue = selection.preferenceValue
         self.displayName = displayName

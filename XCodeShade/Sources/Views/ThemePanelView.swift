@@ -355,7 +355,7 @@ private struct ThemesPage: View {
                 systemImage: "info.circle",
                 tint: .secondary,
                 title: .importTitle(count: count),
-                message: .importMessage(version: coordinator.xcodeVersion ?? "26+")
+                message: .importMessage(version: coordinator.xcodeVersion ?? "27+")
             ) {
                 Button(.showInFinder) { UserThemesFolder.reveal() }
                 Button(.refresh) { coordinator.refreshThemes() }

@@ -33,7 +33,7 @@ XCodeShade/Sources/
 ├── XCodeShadeApp.swift          # Entry point — MenuBarExtra(.window), template menu bar icon
 ├── Models/
 │   ├── XcodeTheme.swift         # List row for either theme system; id = source + preferenceValue
-│   ├── WorkspaceTheme.swift     # Xcode 26+ slot selection (preset / savedRecipe)
+│   ├── WorkspaceTheme.swift     # Xcode 27+ slot selection (preset / savedRecipe)
 │   └── ThemePalette.swift       # Reads background + syntax roles from .xccolortheme / .xcworkspacecolortheme (OKLCH)
 ├── Services/
 │   ├── ThemeService.swift       # Theme discovery + Xcode preferences read/write
@@ -66,9 +66,9 @@ Casks/xcodeshade.rb              # Homebrew Cask, installed from this repo as a 
 
 - `ThemeService` picks the theme system from the active Xcode's
   `CFBundleShortVersionString`, read from the `Info.plist` next to `xcode-select -p`
-  (the newest installed Xcode when that points at the Command Line Tools). 26 or newer
+  (the newest installed Xcode when that points at the Command Line Tools). 27 or newer
   uses `DVTWorkspaceThemeSettings`; older or unknown uses the classic keys. Only the
-  active Xcode's system is written: Xcode 26+ ignores the classic keys, and an older Xcode
+  active Xcode's system is written: Xcode 27+ ignores the classic keys, and an older Xcode
   ignores the new one. The coordinator and the panel do not know which system is in use.
 - Classic mode discovers themes from:
   - Xcode built-in directories: the active Xcode from `xcode-select -p`, then every Xcode
@@ -77,13 +77,13 @@ Casks/xcodeshade.rb              # Homebrew Cask, installed from this repo as a 
     repeated discovery does not respawn the process; the TTL is what lets `xcode-select -s`
     be picked up without restarting the app.
   - user themes (`~/Library/Developer/Xcode/UserData/FontAndColorThemes`)
-- Xcode 26+ mode lists the hardcoded presets, then `.xcworkspacecolortheme` files from the
+- Xcode 27+ mode lists the hardcoded presets, then `.xcworkspacecolortheme` files from the
   same user directory. Classic `.xccolortheme` files are not listed there, as in Xcode.
 - `XcodeTheme.preferenceValue` is what a slot holds: a classic file name with extension
   (`Default (Dark).xccolortheme`), a preset name (`Sunrise`) or a saved recipe UUID.
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
 - `ThemeCoordinator` subscribes to `AppearanceMonitor.$isDarkMode`; when system appearance changes, it reapplies the slot in use.
-  On Xcode 26+ (`ThemeServicing.switchesSlotsWithAppearance`) Xcode picks the slot itself,
+  On Xcode 27+ (`ThemeServicing.switchesSlotsWithAppearance`) Xcode picks the slot itself,
   so neither launch nor an appearance change writes anything there; only explicit panel
   choices do. The `IDEAppearance` nudge is classic-only for the same reason.
 - Reload/apply path uses unified logging (`Logger`); Settings → Diagnostics copies a snapshot.
@@ -98,9 +98,9 @@ Casks/xcodeshade.rb              # Homebrew Cask, installed from this repo as a 
 - `IDEAppearance` — Xcode appearance mode (`0` follow system, `1` light, `2` dark).
   Used only as a reload trigger: the value is nudged and immediately restored, never overwritten.
 
-### Xcode 26+ (`DVTWorkspaceThemeSettings`)
+### Xcode 27+ (`DVTWorkspaceThemeSettings`)
 
-Xcode 26 replaced the keys above with one Data value holding JSON. Xcode 27 neither
+Xcode 27 replaced the keys above with one Data value holding JSON. Xcode 26 is still classic. Xcode 27 neither
 reads nor maintains the classic keys (verified live on 27.3), and applies a change to this
 key immediately, with no `IDEAppearance` nudge.
 

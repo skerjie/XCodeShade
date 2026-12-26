@@ -614,7 +614,7 @@
       }
     },
     "sectionPresets" : {
-      "comment" : "Header above the themes built into Xcode 26 and later, named as in Xcode.",
+      "comment" : "Header above the themes built into Xcode 27 and later, named as in Xcode.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

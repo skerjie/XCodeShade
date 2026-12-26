@@ -81,7 +81,7 @@ struct ThemeCoordinatorTests {
         #expect(coordinator.isDarkMode == true)
     }
 
-    @Test func appearanceChange_onXcode26OnlyUpdatesTheMenu() async throws {
+    @Test func appearanceChange_onXcode27OnlyUpdatesTheMenu() async throws {
         let light = XcodeTheme(displayName: "Sunrise", selection: .preset("Sunrise"), fileURL: nil)
         let dark = XcodeTheme(displayName: "Midnight", selection: .preset("Midnight"), fileURL: nil)
         let service = MockThemeService(
@@ -96,12 +96,12 @@ struct ThemeCoordinatorTests {
         appearance.setDarkMode(true)
         try await waitForDebounce()
 
-        // Neither launch nor the flip writes: Xcode 26+ switches slots itself.
+        // Neither launch nor the flip writes: Xcode 27+ switches slots itself.
         #expect(service.appliedThemes.isEmpty)
         #expect(coordinator.isDarkSlotInUse)
     }
 
-    @Test func setDarkTheme_onXcode26StillWrites() {
+    @Test func setDarkTheme_onXcode27StillWrites() {
         let theme = XcodeTheme(displayName: "Ember", selection: .preset("Ember"), fileURL: nil)
         let service = MockThemeService(availableThemes: [theme])
         service.switchesSlotsWithAppearance = true
@@ -878,7 +878,7 @@ struct ThemeServiceTests {
         #expect(lookups == 1)
     }
 
-    @Test func discoverThemes_listsXcode26ThemesWhenTheActiveXcodeUsesThem() throws {
+    @Test func discoverThemes_listsXcode27ThemesWhenTheActiveXcodeUsesThem() throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         try makeThemeFiles(
@@ -891,7 +891,8 @@ struct ThemeServiceTests {
         #expect(names == ThemeService.workspacePresets + ["skrj Light"])
     }
 
-    @Test func discoverThemes_staysClassicBeforeXcode26() throws {
+    @Test(arguments: ["16.4", "26.0", "26.4"])
+    func discoverThemes_staysClassicBeforeXcode27(version: String) throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         try makeThemeFiles(
@@ -899,7 +900,7 @@ struct ThemeServiceTests {
             named: ["skrj Light.xcworkspacecolortheme", "Classic.xccolortheme"]
         )
 
-        let names = try makeService(activeXcodeVersion: "16.4", root: root).discoverThemes().map(\.displayName)
+        let names = try makeService(activeXcodeVersion: version, root: root).discoverThemes().map(\.displayName)
 
         #expect(names == ["Nord", "Classic"])
     }
@@ -926,7 +927,7 @@ struct ThemeServiceTests {
         #expect(!service(installed: []).usesWorkspaceThemes())
     }
 
-    @Test func applyTheme_onXcode26WritesOnlyTheWorkspaceSettings() throws {
+    @Test func applyTheme_onXcode27WritesOnlyTheWorkspaceSettings() throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = MockPreferencesStore(values: ["IDEAppearance": 0])
@@ -1075,7 +1076,7 @@ struct WorkspaceThemeTests {
         #expect(service.readWorkspaceSelection(isDark: false) == .savedRecipe(id))
         #expect(store.string(forKey: "XCFontAndColorCurrentTheme") == nil)
         #expect(store.string(forKey: "DVTFontAndColorCurrentTheme") == nil)
-        // Xcode 26+ applies the key live; the classic reload nudge must not run.
+        // Xcode 27+ applies the key live; the classic reload nudge must not run.
         #expect(store.integerWriteHistory.isEmpty)
         #expect(store.synchronizeCallCount == 1)
     }

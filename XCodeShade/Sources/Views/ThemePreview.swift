@@ -17,7 +17,7 @@ struct ThemePreview: View {
 
     enum Content {
         case palette(ThemePalette)
-        /// Xcode 26+ presets keep their colors inside Xcode; nil label for unreadable files.
+        /// Xcode 27+ presets keep their colors inside Xcode; nil label for unreadable files.
         case placeholder(label: LocalizedStringResource?)
         case missing
     }

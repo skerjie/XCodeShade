@@ -258,7 +258,7 @@ private struct Checkmark: View {
 }
 
 // MARK: - PresetTile
-/// An Xcode 26+ preset: a name tile, since its colors are not on disk.
+/// An Xcode 27+ preset: a name tile, since its colors are not on disk.
 struct PresetTile: View {
 
     let name: String

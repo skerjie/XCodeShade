@@ -42,7 +42,7 @@ protocol ThemeServicing {
     func xcodeVersion() -> String?
     /// Light or Dark when the user pinned Xcode, which then ignores the system appearance.
     func xcodeAppearance() -> XcodeAppearance
-    /// Classic theme files an Xcode 26+ does not list until they are imported; 0 before 26.
+    /// Classic theme files an Xcode 27+ does not list until they are imported; 0 before 27.
     func hiddenClassicThemeCount() -> Int
 }
 
@@ -163,7 +163,7 @@ final class ThemeService: ThemeServicing {
 
     // MARK: - Theme Discovery
 
-    /// Themes of the system the active Xcode uses: Xcode 26+ themes or classic ones.
+    /// Themes of the system the active Xcode uses: Xcode 27+ themes or classic ones.
     func discoverThemes() -> [XcodeTheme] {
         usesWorkspaceThemes() ? discoverWorkspaceThemes() : discoverClassicThemes()
     }
@@ -393,15 +393,15 @@ final class ThemeService: ThemeServicing {
     }
 }
 
-// MARK: - Xcode 26+ themes
-/// Xcode 26 replaced the classic theme keys with `DVTWorkspaceThemeSettings`: JSON with a
-/// `light` and a `dark` slot. Xcode 27 neither reads nor maintains the classic keys, and
+// MARK: - Xcode 27+ themes
+/// Xcode 27 replaced the classic theme keys with `DVTWorkspaceThemeSettings`: JSON with a
+/// `light` and a `dark` slot. It neither reads nor maintains the classic keys, and
 /// applies a change to this one live, without the IDEAppearance nudge.
 extension ThemeService {
     private static let workspaceThemeSettingsKey = "DVTWorkspaceThemeSettings"
     private static let workspaceThemeExtensions: Set<String> = ["xcworkspacecolortheme"]
     /// The first major version that uses `DVTWorkspaceThemeSettings`.
-    private static let firstWorkspaceThemesVersion = 26
+    private static let firstWorkspaceThemesVersion = 27
 
     /// The Presets section of Xcode 27.3's theme picker, in its order. Xcode keeps these
     /// names only inside its code, so they cannot be read from disk; a name missing here
@@ -469,7 +469,7 @@ extension ThemeService {
         _ = preferences.synchronize()
     }
 
-    /// Xcode 26+ keeps both slots in `DVTWorkspaceThemeSettings` and picks one by the
+    /// Xcode 27+ keeps both slots in `DVTWorkspaceThemeSettings` and picks one by the
     /// current appearance on its own.
     var switchesSlotsWithAppearance: Bool { usesWorkspaceThemes() }
 

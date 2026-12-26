@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 // MARK: - WorkspaceThemeSelection
-/// What one slot of Xcode 26+'s `DVTWorkspaceThemeSettings` points at.
+/// What one slot of Xcode 27+'s `DVTWorkspaceThemeSettings` points at.
 ///
 /// Xcode stores each slot as a Swift enum encoded to JSON, e.g.
 /// `{"preset":{"_0":"Sunrise"}}` or `{"savedRecipe":{"_0":"B0B05CDA-…"}}`.
