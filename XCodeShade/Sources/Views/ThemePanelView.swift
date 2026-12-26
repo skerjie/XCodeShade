@@ -94,6 +94,7 @@ private struct ThemesPage: View {
             }
         }
         .onAppear {
+            coordinator.syncWithXcode()
             choosesDark = coordinator.isDarkSlotInUse
             query = ""
             highlightedID = nil

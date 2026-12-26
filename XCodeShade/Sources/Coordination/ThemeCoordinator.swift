@@ -67,16 +67,6 @@ final class ThemeCoordinator: ObservableObject {
         scheduleUpdateChecks()
     }
 
-    /// Display name of the theme assigned to the current appearance.
-    ///
-    /// Falls back to the raw file name when the configured theme is gone from disk, so the
-    /// panel names what is missing instead of going blank.
-    var activeThemeName: String? {
-        guard let preferenceValue = themeID(isDark: isDarkMode) else { return nil }
-
-        return theme(isDark: isDarkMode)?.displayName ?? preferenceValue
-    }
-
     /// The slot Xcode shows right now: its own Appearance setting wins over the system.
     var isDarkSlotInUse: Bool {
         switch xcodeAppearance {
@@ -104,11 +94,6 @@ final class ThemeCoordinator: ObservableObject {
     }
 
     // MARK: - Public Actions
-
-    /// Apply a theme to the current system appearance slot (light or dark).
-    func selectTheme(_ theme: XcodeTheme) {
-        apply(theme, isDark: isDarkMode)
-    }
 
     /// Set the theme used when Xcode is in light mode.
     func setLightTheme(_ theme: XcodeTheme) {
@@ -152,17 +137,22 @@ final class ThemeCoordinator: ObservableObject {
         // Also re-syncs the login item, which the user can change in System Settings.
         launchesAtLogin = SMAppService.mainApp.status == .enabled
         availableThemes = themeService.discoverThemes()
-        palettes = Dictionary(uniqueKeysWithValues: availableThemes.compactMap { theme in
-            guard let fileURL = theme.fileURL else { return nil }
-
-            return ThemePalette(contentsOf: fileURL).map { (theme.id, $0) }
-        })
+        palettes = availableThemes.reduce(into: [:]) { palettes, theme in
+            palettes[theme.id] = theme.fileURL.flatMap { ThemePalette(contentsOf: $0) }
+        }
         xcodeVersion = themeService.xcodeVersion()
-        xcodeAppearance = themeService.xcodeAppearance()
         hiddenClassicThemeCount = themeService.hiddenClassicThemeCount()
-        lightThemeID = themeService.readThemeID(isDark: false)
-        darkThemeID = themeService.readThemeID(isDark: true)
-        applyThemeForCurrentAppearanceIfNeeded()
+        readXcodeSettings()
+        applyThemeInUse()
+    }
+
+    /// Picks up what was changed in Xcode itself since the last read. Cheap enough for every
+    /// opening of the panel: theme files are read again only for a theme not seen before.
+    func syncWithXcode() {
+        readXcodeSettings()
+        if isMissing(isDark: false) || isMissing(isDark: true) {
+            refreshThemes()
+        }
     }
 
     /// Puts the current Xcode preference values on the pasteboard so they can be pasted
@@ -183,8 +173,14 @@ final class ThemeCoordinator: ObservableObject {
 
     // MARK: - Private
 
+    private func readXcodeSettings() {
+        xcodeAppearance = themeService.xcodeAppearance()
+        lightThemeID = themeService.readThemeID(isDark: false)
+        darkThemeID = themeService.readThemeID(isDark: true)
+    }
+
     private func apply(_ theme: XcodeTheme, isDark: Bool) {
-        themeService.applyTheme(theme, isDark: isDark)
+        themeService.applyTheme(theme, isDark: isDark, isInUse: isDark == isDarkSlotInUse)
         if isDark { darkThemeID = theme.preferenceValue } else { lightThemeID = theme.preferenceValue }
     }
 
@@ -217,7 +213,7 @@ final class ThemeCoordinator: ObservableObject {
         // preferences once per flip, and each write nudges IDEAppearance twice.
         appearanceChanges()
             .debounce(for: applyDelay, scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in self?.applyThemeForCurrentAppearanceIfNeeded() }
+            .sink { [weak self] _ in self?.applyThemeInUse() }
             .store(in: &cancellables)
     }
 
@@ -230,9 +226,10 @@ final class ThemeCoordinator: ObservableObject {
             .eraseToAnyPublisher()
     }
 
-    private func applyThemeForCurrentAppearanceIfNeeded() {
-        guard let themeID = themeID(isDark: isDarkMode) else { return }
-        guard let theme = theme(isDark: isDarkMode) else {
+    private func applyThemeInUse() {
+        let isDark = isDarkSlotInUse
+        guard let themeID = themeID(isDark: isDark) else { return }
+        guard let theme = theme(isDark: isDark) else {
             // The panel shows this from `isMissing(isDark:)`; there is nothing to write.
             logger.error("Configured theme \(themeID, privacy: .public) is missing on disk")
             return
@@ -241,6 +238,6 @@ final class ThemeCoordinator: ObservableObject {
         // Rewriting the slot Xcode already shows would be a no-op write on every flip.
         guard !themeService.switchesSlotsWithAppearance else { return }
 
-        themeService.applyTheme(theme, isDark: isDarkMode)
+        themeService.applyTheme(theme, isDark: isDark, isInUse: true)
     }
 }

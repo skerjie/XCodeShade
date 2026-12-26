@@ -35,7 +35,8 @@ protocol ThemeServicing {
     var switchesSlotsWithAppearance: Bool { get }
     func discoverThemes() -> [XcodeTheme]
     func readThemeID(isDark: Bool) -> String?
-    func applyTheme(_ theme: XcodeTheme, isDark: Bool)
+    /// Puts the theme into a slot. `isInUse` says whether Xcode shows that slot right now.
+    func applyTheme(_ theme: XcodeTheme, isDark: Bool, isInUse: Bool)
     func diagnosticsSnapshot() -> XcodePreferencesDiagnostics
     /// Version of the Xcode whose theme system is in use, e.g. "27.3".
     func xcodeVersion() -> String?
@@ -65,16 +66,11 @@ final class CFPreferencesStore: XcodePreferencesStoring {
     }
 
     func string(forKey key: String) -> String? {
-        guard let value = CFPreferencesCopyAppValue(key as CFString, domain as CFString) else {
-            return nil
-        }
-        return value as? String
+        value(forKey: key) as? String
     }
 
     func integer(forKey key: String) -> Int? {
-        guard let value = CFPreferencesCopyAppValue(key as CFString, domain as CFString) else {
-            return nil
-        }
+        let value = value(forKey: key)
 
         if let number = value as? NSNumber {
             return number.intValue
@@ -88,7 +84,15 @@ final class CFPreferencesStore: XcodePreferencesStoring {
     }
 
     func data(forKey key: String) -> Data? {
-        CFPreferencesCopyAppValue(key as CFString, domain as CFString) as? Data
+        value(forKey: key) as? Data
+    }
+
+    /// Xcode writes this domain too, and a cached value would be written back over its
+    /// change, so every read asks for the current one.
+    private func value(forKey key: String) -> CFPropertyList? {
+        CFPreferencesAppSynchronize(domain as CFString)
+
+        return CFPreferencesCopyAppValue(key as CFString, domain as CFString)
     }
 
     func setString(_ value: String, forKey key: String) {
@@ -229,22 +233,27 @@ final class ThemeService: ThemeServicing {
     // MARK: - Apply Theme
 
     /// Writes the theme into the light or dark slot of the system the active Xcode uses.
-    func applyTheme(_ theme: XcodeTheme, isDark: Bool) {
+    func applyTheme(_ theme: XcodeTheme, isDark: Bool, isInUse: Bool) {
         if usesWorkspaceThemes() {
             applyWorkspaceTheme(theme, isDark: isDark)
         } else {
-            applyClassicTheme(theme, isDark: isDark)
+            applyClassicTheme(theme, isDark: isDark, isInUse: isInUse)
         }
     }
 
     /// Writes the theme into the classic light or dark slot and forces Xcode to reload it live.
-    private func applyClassicTheme(_ theme: XcodeTheme, isDark: Bool) {
+    ///
+    /// The active theme changes only with the slot in use; otherwise choosing a light theme
+    /// in dark mode would turn the editor light at once.
+    private func applyClassicTheme(_ theme: XcodeTheme, isDark: Bool, isInUse: Bool) {
         let key = isDark ? Self.darkKey : Self.lightKey
 
         logger.debug("Apply theme \(theme.preferenceValue, privacy: .public) to \(isDark ? "dark" : "light", privacy: .public) slot")
 
         preferences.setString(theme.preferenceValue, forKey: key)
-        preferences.setString(theme.preferenceValue, forKey: Self.activeKey)
+        if isInUse {
+            preferences.setString(theme.preferenceValue, forKey: Self.activeKey)
+        }
         _ = preferences.synchronize()
 
         reloadXcodeTheme()
@@ -438,12 +447,17 @@ extension ThemeService {
     /// The theme in one slot, or nil when the slot is unset or holds a case this app does
     /// not know, such as a classic theme.
     func readWorkspaceSelection(isDark: Bool) -> WorkspaceThemeSelection? {
-        WorkspaceThemeSelection(slot: workspaceThemeSettings()[Self.workspaceSlotKey(isDark: isDark)])
+        WorkspaceThemeSelection(slot: workspaceThemeSettings()?[Self.workspaceSlotKey(isDark: isDark)])
     }
 
     /// Points one slot at the theme. The other slot and any keys Xcode adds later are kept.
+    /// Settings in a format this app cannot read are left alone rather than replaced.
     func applyWorkspaceTheme(_ theme: XcodeTheme, isDark: Bool) {
-        var settings = workspaceThemeSettings()
+        guard var settings = workspaceThemeSettings() else {
+            logger.error("Workspace theme settings have an unknown format, nothing was written")
+            return
+        }
+
         let selection = WorkspaceThemeSelection(preferenceValue: theme.preferenceValue)
         settings[Self.workspaceSlotKey(isDark: isDark)] = selection.slot
 
@@ -498,13 +512,12 @@ extension ThemeService {
         isDark ? "dark" : "light"
     }
 
-    /// The decoded settings, or an empty object when the key is missing or unreadable.
-    private func workspaceThemeSettings() -> [String: Any] {
-        guard let data = preferences.data(forKey: Self.workspaceThemeSettingsKey),
-              let settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+    /// The decoded settings: empty when Xcode has not written any, nil when they are unreadable.
+    private func workspaceThemeSettings() -> [String: Any]? {
+        guard let data = preferences.data(forKey: Self.workspaceThemeSettingsKey) else {
             return [:]
         }
 
-        return settings
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 }
