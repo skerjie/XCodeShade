@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push makes the running build of the same branch pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      # Actions are pinned to commits: a tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          mise_toml: |
+            [tools]
+            tuist = "4.134.0"
+
+      - name: Generate the project
+        run: tuist generate --no-open
+
+      # The runner has no signing certificate, so the build is signed ad hoc.
+      - name: Build and test
+        run: |
+          xcodebuild \
+            -project XCodeShade.xcodeproj \
+            -scheme XCodeShade \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath Derived/Test \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            test
+
+      - name: Check the release script
+        run: bash -n scripts/release.sh
