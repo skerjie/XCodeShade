@@ -4,6 +4,16 @@ import Foundation
 import Testing
 @testable import XCodeShade
 
+/// Waits for something that should happen, polling instead of sleeping a fixed time:
+/// a fixed sleep fails on a slow or loaded machine, the deadline only bounds a real failure.
+@MainActor
+private func waitUntil(_ condition: () -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(2)
+    while !condition(), ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+}
+
 @MainActor
 struct ThemeCoordinatorTests {
 
@@ -27,7 +37,8 @@ struct ThemeCoordinatorTests {
         )
     }
 
-    /// Lets the debounced apply run. Comfortably longer than the 1 ms test delay.
+    /// Gives a debounced apply time to run, for tests that expect no write. A test that
+    /// expects one waits for it with `waitUntil` instead.
     private func waitForDebounce() async throws {
         try await Task.sleep(for: .milliseconds(100))
     }
@@ -60,7 +71,7 @@ struct ThemeCoordinatorTests {
         service.appliedThemes.removeAll()
 
         appearance.setDarkMode(true)
-        try await waitForDebounce()
+        try await waitUntil { !service.appliedThemes.isEmpty }
 
         #expect(service.appliedThemes.count == 1)
         #expect(service.appliedThemes.first?.preferenceValue == dark.preferenceValue)
@@ -137,7 +148,9 @@ struct ThemeCoordinatorTests {
         appearance.setDarkMode(true)
         appearance.setDarkMode(false)
         appearance.setDarkMode(true)
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { !service.appliedThemes.isEmpty }
+        // Longer than the 50 ms window, so a second, late write would show up too.
+        try await waitForDebounce()
 
         #expect(service.appliedThemes.count == 1)
         #expect(service.appliedThemes.first?.isDark == true)
@@ -328,7 +341,7 @@ struct AppearanceMonitorTests {
         #expect(monitor.isDarkMode == false)
 
         monitor.syncAppearance()
-        try await Task.sleep(for: .milliseconds(400))
+        try await waitUntil { monitor.isDarkMode }
 
         #expect(monitor.isDarkMode == true)
     }
