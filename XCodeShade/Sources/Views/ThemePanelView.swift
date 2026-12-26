@@ -408,8 +408,9 @@ private struct ThemesPage: View {
                 .multilineTextAlignment(.center)
             HStack {
                 Button(.showFolder) { UserThemesFolder.reveal() }
+                    .actionButtonStyle()
                 Button(.checkAgain) { coordinator.refreshThemes() }
-                    .buttonStyle(.borderedProminent)
+                    .actionButtonStyle(isProminent: true)
             }
             .padding(.top, 4.0)
         }
@@ -426,6 +427,7 @@ private struct ThemesPage: View {
                 Text(.updateAvailable(version: update.version)).font(.callout)
                 Spacer()
                 Button(.download) { NSWorkspace.shared.open(update.url) }
+                    .actionButtonStyle()
                 Button(action: coordinator.dismissUpdate) { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
                     .help(Text(.hideUpdate))

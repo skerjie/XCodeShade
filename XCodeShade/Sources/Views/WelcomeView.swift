@@ -33,7 +33,7 @@ struct WelcomeView: View {
                 .background(.primary.opacity(PanelFill.resting), in: RoundedRectangle(cornerRadius: 9.0, style: .continuous))
                 .padding(.top, 16.0)
             Button(.done, action: done)
-                .buttonStyle(.borderedProminent)
+                .actionButtonStyle(isProminent: true)
                 .keyboardShortcut(.defaultAction)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, 16.0)

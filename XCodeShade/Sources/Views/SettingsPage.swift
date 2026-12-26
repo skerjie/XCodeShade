@@ -78,6 +78,7 @@ struct SettingsPage: View {
                 }
             }
             .formStyle(.grouped)
+            .actionButtonStyle()
             .scrollDisabled(true)
             .scrollContentBackground(.hidden)
             .fixedSize(horizontal: false, vertical: true)
@@ -120,7 +121,7 @@ struct SettingsPage: View {
             }
             Spacer()
             if let url = Constants.repositoryURL {
-                Link(destination: url) { Text(verbatim: "GitHub") }.buttonStyle(.bordered)
+                Link(destination: url) { Text(verbatim: "GitHub") }.actionButtonStyle()
             }
         }
         .padding(.horizontal, 20.0)

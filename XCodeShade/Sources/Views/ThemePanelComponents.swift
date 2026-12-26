@@ -13,6 +13,27 @@ extension ThemeCoordinator {
     }
 }
 
+// MARK: - Action buttons
+extension View {
+
+    /// Liquid Glass on macOS 26 and later, the standard bordered buttons before. Only for
+    /// buttons that act: rows, tiles and cards are content, which glass is not meant for.
+    @ViewBuilder
+    func actionButtonStyle(isProminent: Bool = false) -> some View {
+        if #available(macOS 26.0, *) {
+            if isProminent {
+                buttonStyle(.glassProminent)
+            } else {
+                buttonStyle(.glass)
+            }
+        } else if isProminent {
+            buttonStyle(.borderedProminent)
+        } else {
+            buttonStyle(.bordered)
+        }
+    }
+}
+
 // MARK: - PanelFill
 /// Neutral fill strengths shared by cards, tiles, rows and notices.
 enum PanelFill {
@@ -294,6 +315,7 @@ struct NoticeView<Actions: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if Actions.self != EmptyView.self {
                     HStack(spacing: 8.0) { actions }
+                        .actionButtonStyle()
                         .padding(.top, 6.0)
                 }
             }
