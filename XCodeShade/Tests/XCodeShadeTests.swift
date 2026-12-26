@@ -360,8 +360,9 @@ struct UpdateCheckerTests {
         #expect(await checker.latestUpdate() == nil)
     }
 
-    @Test func rejectsAReleaseUrlPointingOffGitHub() async {
-        let payload = Data(#"{"tag_name":"v9.9.9","html_url":"https://example.com/malicious"}"#.utf8)
+    @Test(arguments: ["https://example.com/malicious", "ssh://github.com/skerjie/XCodeShade"])
+    func rejectsAReleaseUrlThatIsNotAGitHubPage(url: String) async {
+        let payload = Data(#"{"tag_name":"v9.9.9","html_url":"\#(url)"}"#.utf8)
         let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { payload })
 
         #expect(await checker.latestUpdate() == nil)

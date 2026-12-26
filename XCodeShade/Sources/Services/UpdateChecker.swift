@@ -44,6 +44,7 @@ struct UpdateChecker: Sendable {
             let release = try? JSONDecoder().decode(Release.self, from: data),
             // The URL is handed straight to NSWorkspace, so it must not be an arbitrary
             // address that happened to come back in the response body.
+            release.htmlURL.scheme == "https",
             release.htmlURL.host == "github.com",
             Self.isNewer(release.tagName, than: currentVersion)
         else { return nil }
