@@ -1,7 +1,7 @@
 # For every release set version, and sha256 to the value scripts/release.sh prints.
 cask "xcodeshade" do
-  version "1.0.1"
-  sha256 "9e4e21763a41be38537f59d56fbd312deafbee78e9ad3d90c330f42fabab333a"
+  version "1.1.0"
+  sha256 "0e2f4370b9b114939ede223251e29b0acd089ac4a687ad6c0e2cc67b20bac824"
 
   url "https://github.com/skerjie/XCodeShade/releases/download/v#{version}/XCodeShade.zip"
   name "XCodeShade"
