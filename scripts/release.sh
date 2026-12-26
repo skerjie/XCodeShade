@@ -47,8 +47,10 @@ xcodebuild \
     build
 
 echo "==> Signing"
-# No embedded frameworks, so signing the bundle itself is enough.
-codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+# No embedded frameworks, so signing the bundle itself is enough. --force replaces the
+# build's signature, so keep the entitlements it carried instead of signing without any.
+codesign --force --options runtime --timestamp --preserve-metadata=entitlements \
+    --sign "$SIGN_IDENTITY" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 
 echo "==> Notarizing"
@@ -65,3 +67,5 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 
 echo
 echo "Ready: $ZIP"
+# The Homebrew Cask pins this checksum.
+echo "sha256: $(shasum -a 256 "$ZIP" | cut -d ' ' -f 1)"
