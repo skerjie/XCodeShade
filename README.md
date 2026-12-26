@@ -11,6 +11,8 @@
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+**English** · [Русский](README.ru.md)
+
 [Install](#install) · [How to use](#how-to-use) · [How it works](#how-it-works) · [Build](#build)
 
 <img src="docs/panel-light.png" width="340" alt="The panel in light mode: Light and Dark slots with code previews, search and the theme list">
@@ -35,19 +37,20 @@ you pick one.
 - **Colour previews in the list.** Every theme file shows its background and syntax colours.
 - **Changes apply at once.** No Xcode restart, and the panel stays open so you can try
   themes one after another.
-- **Follows the system.** When macOS switches between Light and Dark, so does the theme.
+- **Follows the system.** When macOS switches between Light and Dark, so does the theme,
+  unless Xcode itself is set to always be Light or Dark.
 - **Keyboard friendly.** Search as soon as the panel opens, then move and apply without
   the mouse.
 - **Stays out of the way.** No Dock icon, no analytics, optional Launch at Login.
 
 ### Works with old and new Xcode
 
-<img src="docs/xcode-26.png" align="right" width="300" alt="The panel with Xcode 27.3: two custom themes and a grid of presets">
+<img src="docs/xcode-27.png" align="right" width="300" alt="The panel with Xcode 27.3: two custom themes and a grid of presets">
 
-Xcode 26 replaced the theme system. XCodeShade supports both and picks the right one for
+Xcode 27 replaced the theme system. XCodeShade supports both and picks the right one for
 the Xcode you have selected.
 
-| | Xcode 25 and older | Xcode 26 and newer |
+| | Xcode 26 and older | Xcode 27 and newer |
 | --- | --- | --- |
 | Built-in | `.xccolortheme` files | presets such as Sunrise |
 | Custom | `.xccolortheme` | `.xcworkspacecolortheme` |
@@ -64,7 +67,7 @@ When a theme cannot show up, the panel says why and what to do about it:
 
 - Xcode is set to always be Light or Dark
 - the file of a chosen theme was deleted or renamed
-- classic themes have to be imported into Xcode 26 or newer first
+- classic themes have to be imported into Xcode 27 or newer first
 - Xcode was not found
 
 <br clear="right">
@@ -78,10 +81,11 @@ You need **macOS 14 or later** and **Xcode**. The app runs on Apple Silicon and 
 1. Download **XCodeShade.zip** from the
    [latest release](https://github.com/skerjie/XCodeShade/releases/latest) and unzip it.
 2. Move **XCodeShade.app** to your **Applications** folder.
-3. Open it. A window points at the new icon in the menu bar; there is no Dock icon.
+3. Open it. The first time, a window shows where the app lives: in the menu bar, with no
+   Dock icon.
 
-The app is signed with a Developer ID and notarized by Apple, so macOS opens it without a
-Gatekeeper warning beyond the usual question about a downloaded app.
+The app is signed with a Developer ID and notarized by Apple, so macOS only asks the
+usual question about an app downloaded from the internet.
 
 ### Homebrew
 
@@ -106,11 +110,14 @@ or run `brew uninstall --cask xcodeshade`. Xcode keeps the themes you chose.
 
 1. Click the icon in the menu bar. The slot Xcode uses right now is already selected.
 2. Click a theme. Xcode changes at once.
-3. To set the theme for the other appearance, click the other card first, then a theme.
+3. To set the theme for the other appearance, click the other card first, then a theme. It
+   shows up when macOS switches.
+
+Or right-click a theme and choose **Use for Light**, **Use for Dark** or **Use for Both**.
 
 | Key | Action |
 | --- | --- |
-| Type | Search themes |
+| Any text | Search themes |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move through the list |
 | <kbd>↩</kbd> | Apply the highlighted theme |
 | <kbd>⌘1</kbd> / <kbd>⌘2</kbd> | Choose for Light / Dark |
@@ -119,22 +126,25 @@ or run `brew uninstall --cask xcodeshade`. Xcode keeps the themes you chose.
 
 ### Add your own themes
 
-Open **Settings → Custom themes → Show in Finder**, put the theme files there and press
-**Refresh**. With Xcode 26 or newer, import classic `.xccolortheme` files in Xcode instead:
-**Settings → Appearance → Choose → Import…**
+In XCodeShade, open **Settings → Custom themes → Show in Finder**, put the theme files there
+and press **Refresh** next to **Theme list**. If Xcode does not pick up a new file, restart it.
+
+Xcode 27 and newer need `.xcworkspacecolortheme` files. Import classic `.xccolortheme` files
+in Xcode first: **Settings → Appearance → Choose → Import…**, then press **Refresh**.
 
 ### Something is off?
 
-Press **Settings → Diagnostics → Copy** and paste the result into a
+In XCodeShade, press **Settings → Diagnostics → Copy** and paste the result into a
 [new issue](https://github.com/skerjie/XCodeShade/issues/new). It holds your Xcode version
 and theme preferences.
 
 ## How it works
 
 XCodeShade writes Xcode's own preferences in the `com.apple.dt.Xcode` domain. Which keys
-depends on the Xcode that `xcode-select` points at.
+depends on the Xcode that `xcode-select` points at, or on the newest installed one when it
+points at the Command Line Tools.
 
-Xcode 26 and later keep both slots in one JSON value, `DVTWorkspaceThemeSettings`, and
+Xcode 27 and later keep both slots in one JSON value, `DVTWorkspaceThemeSettings`, and
 apply a change to it immediately. The panel lists the built-in presets and your
 `.xcworkspacecolortheme` files. Classic `.xccolortheme` themes have to be imported in
 Xcode first (Settings → Appearance → Choose → Import…).
@@ -148,7 +158,7 @@ Older Xcode versions use these keys:
 | `DVTFontAndColorCurrentTheme` | theme in use right now |
 | `IDEAppearance` | nudged and restored to make a running Xcode reload the theme |
 
-Themes are read from Xcode's bundled directory and from
+Built-in themes of older Xcode versions are read from inside Xcode, custom themes from
 `~/Library/Developer/Xcode/UserData/FontAndColorThemes`.
 
 Reaching another app's preference domain is not possible from inside the App Sandbox, so
@@ -162,9 +172,12 @@ choice rather than resetting it.
 
 On launch and once a day the app asks the GitHub releases API whether a newer version
 exists, and shows a Download row in the panel if so. You can hide it until the next
-version. Nothing else leaves your machine, and any failure is silent. There is no auto-install and no analytics.
+version. Nothing else leaves your machine, and any failure is silent. There is no
+auto-install and no analytics.
 
 ## Build
+
+You need Xcode 27 and [Tuist](https://tuist.dev).
 
 ```bash
 tuist generate
@@ -172,11 +185,15 @@ xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug
 xcodebuild -project XCodeShade.xcodeproj -scheme XCodeShade -configuration Debug -destination 'platform=macOS' -derivedDataPath Derived/Test test
 ```
 
-`.xcodeproj` and `.xcworkspace` are generated by [Tuist](https://tuist.dev) from
-`Project.swift`; regenerate after adding files or changing project settings.
+The project is set up for the author's signing team. To build without it, add
+`CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=` to the `xcodebuild` commands,
+as [CI](.github/workflows/ci.yml) does. Launch at Login does not work in such a build.
 
-`./scripts/release.sh` produces a signed, notarized and stapled build. See the script
-header for the one-time notarytool setup.
+`.xcodeproj` and `.xcworkspace` are generated by Tuist from `Project.swift`; regenerate after
+adding files or changing project settings.
+
+`./scripts/release.sh` produces a signed, notarized and stapled build and needs a
+Developer ID certificate. See the script header for the one-time notarytool setup.
 
 ## License
 
