@@ -1,45 +1,133 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="XCodeShade icon">
+
 # XCodeShade
 
-A macOS menu bar app for switching Xcode editor themes, with separate Light and Dark
-assignments that follow the system appearance.
+**Switch Xcode editor themes from the menu bar.<br>One theme for Light, one for Dark, both two clicks away.**
 
-![The XCodeShade menu](docs/menu.png)
+[![Release](https://img.shields.io/github/v/release/skerjie/XCodeShade)](https://github.com/skerjie/XCodeShade/releases/latest)
+[![CI](https://github.com/skerjie/XCodeShade/actions/workflows/ci.yml/badge.svg)](https://github.com/skerjie/XCodeShade/actions/workflows/ci.yml)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)
+[![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[Install](#install) · [How to use](#how-to-use) · [How it works](#how-it-works) · [Build](#build)
+
+<img src="docs/panel-light.png" width="340" alt="The panel in light mode: Light and Dark slots with code previews, search and the theme list">
+&nbsp;
+<img src="docs/panel-dark.png" width="340" alt="The same panel in dark mode, with the Dark slot in use">
+
+</div>
 
 ## Why
 
 Xcode can already keep one theme for light mode and another for dark. What it cannot do is
-let you get at them quickly: changing a theme means opening Settings, finding the Themes
-tab, and reading a list of names with no idea what any of them look like.
+let you get at them quickly: changing a theme means opening Settings, finding the themes,
+and leaving the code you are looking at.
 
-XCodeShade puts that two clicks away in the menu bar, and draws a preview of every theme's
-colours next to its name.
+XCodeShade keeps both themes in the menu bar and shows what your themes look like before
+you pick one.
 
 ## Features
 
-- Every built-in and custom theme, each with a colour preview of its background and syntax.
-  Xcode 26+ presets have no preview: their colours exist only inside Xcode
-- Both slots, Light and Dark, always visible with a large preview
-- Two clicks to change the theme in use; click the other card to set the other slot
-- Search with keyboard navigation (↑ ↓, ↩, ⌘1 / ⌘2 for the slot, Esc)
-- Explains what blocks a theme: a deleted file, Xcode pinned to Light or Dark, or classic
-  themes that Xcode 26+ needs imported
-- Reapplies the right theme when macOS switches appearance, without restarting Xcode
-- Launch at Login
-- Copies the current Xcode theme preferences for bug reports
-- Menu bar only — no Dock icon; a one-time welcome window on first launch
+- **Both slots at a glance.** Light and Dark each show their theme on a piece of code, and
+  the one Xcode uses right now is marked.
+- **Colour previews in the list.** Every theme file shows its background and syntax colours.
+- **Changes apply at once.** No Xcode restart, and the panel stays open so you can try
+  themes one after another.
+- **Follows the system.** When macOS switches between Light and Dark, so does the theme.
+- **Keyboard friendly.** Search as soon as the panel opens, then move and apply without
+  the mouse.
+- **Stays out of the way.** No Dock icon, no analytics, optional Launch at Login.
+
+### Works with old and new Xcode
+
+<img src="docs/xcode-26.png" align="right" width="300" alt="The panel with Xcode 27.3: two custom themes and a grid of presets">
+
+Xcode 26 replaced the theme system. XCodeShade supports both and picks the right one for
+the Xcode you have selected.
+
+| | Xcode 25 and older | Xcode 26 and newer |
+| --- | --- | --- |
+| Built-in | `.xccolortheme` files | presets such as Sunrise |
+| Custom | `.xccolortheme` | `.xcworkspacecolortheme` |
+
+Presets have no colour preview: their colours exist only inside Xcode.
+
+<br clear="right">
+
+### Tells you what is wrong
+
+<img src="docs/notice.png" align="right" width="300" alt="A notice in the panel: Xcode is always Dark, so the Light theme will not show">
+
+When a theme cannot show up, the panel says why and what to do about it:
+
+- Xcode is set to always be Light or Dark
+- the file of a chosen theme was deleted or renamed
+- classic themes have to be imported into Xcode 26 or newer first
+- Xcode was not found
+
+<br clear="right">
 
 ## Install
 
-Download the latest build from [Releases](https://github.com/skerjie/XCodeShade/releases),
-unzip it and move `XCodeShade.app` to `/Applications`.
+You need **macOS 14 or later** and **Xcode**. The app runs on Apple Silicon and Intel.
 
-Builds are signed with a Developer ID and notarized by Apple, so they open without a
-Gatekeeper warning.
+### Download
 
-## Requirements
+1. Download **XCodeShade.zip** from the
+   [latest release](https://github.com/skerjie/XCodeShade/releases/latest) and unzip it.
+2. Move **XCodeShade.app** to your **Applications** folder.
+3. Open it. A window points at the new icon in the menu bar; there is no Dock icon.
 
-- macOS 14 or later
-- Xcode installed
+The app is signed with a Developer ID and notarized by Apple, so macOS opens it without a
+Gatekeeper warning beyond the usual question about a downloaded app.
+
+### Homebrew
+
+This repository is its own tap:
+
+```bash
+brew tap skerjie/xcodeshade https://github.com/skerjie/XCodeShade
+brew install --cask skerjie/xcodeshade/xcodeshade
+```
+
+### Update
+
+The panel shows a **Download** row when a new version is out. Replace the app in
+Applications with the new one, or run `brew upgrade --cask xcodeshade` if you used Homebrew.
+
+### Uninstall
+
+Turn off **Launch at Login** in the app's Settings, quit the app and move it to the Trash,
+or run `brew uninstall --cask xcodeshade`. Xcode keeps the themes you chose.
+
+## How to use
+
+1. Click the icon in the menu bar. The slot Xcode uses right now is already selected.
+2. Click a theme. Xcode changes at once.
+3. To set the theme for the other appearance, click the other card first, then a theme.
+
+| Key | Action |
+| --- | --- |
+| Type | Search themes |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move through the list |
+| <kbd>↩</kbd> | Apply the highlighted theme |
+| <kbd>⌘1</kbd> / <kbd>⌘2</kbd> | Choose for Light / Dark |
+| <kbd>⌘,</kbd> | Settings |
+| <kbd>Esc</kbd> | Clear the search, then close the panel |
+
+### Add your own themes
+
+Open **Settings → Custom themes → Show in Finder**, put the theme files there and press
+**Refresh**. With Xcode 26 or newer, import classic `.xccolortheme` files in Xcode instead:
+**Settings → Appearance → Choose → Import…**
+
+### Something is off?
+
+Press **Settings → Diagnostics → Copy** and paste the result into a
+[new issue](https://github.com/skerjie/XCodeShade/issues/new). It holds your Xcode version
+and theme preferences.
 
 ## How it works
 
@@ -73,8 +161,8 @@ choice rather than resetting it.
 ## Privacy
 
 On launch and once a day the app asks the GitHub releases API whether a newer version
-exists, and shows a Download row in the panel if so. You can hide it until the next version. Nothing else leaves your machine, and
-any failure is silent. There is no auto-install and no analytics.
+exists, and shows a Download row in the panel if so. You can hide it until the next
+version. Nothing else leaves your machine, and any failure is silent. There is no auto-install and no analytics.
 
 ## Build
 
