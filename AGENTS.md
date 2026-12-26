@@ -59,7 +59,7 @@ scripts/
 └── release.sh                   # Release build -> Developer ID -> notarize -> staple
 
 .github/workflows/ci.yml         # Build + tests on every push and pull request
-Casks/xcodeshade.rb              # Homebrew Cask draft; sha256 is a placeholder until a release
+Casks/xcodeshade.rb              # Homebrew Cask, installed from this repo as a tap; update on every release
 ```
 
 ## Runtime Model
