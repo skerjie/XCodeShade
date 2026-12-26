@@ -32,11 +32,13 @@ final class ThemeCoordinator: ObservableObject {
     @Published private(set) var availableUpdate: AvailableUpdate?
 
     private static let updateCheckInterval: TimeInterval = 24 * 60 * 60
+    private static let dismissedUpdateKey = "dismissedUpdateVersion"
 
     private let themeService: ThemeServicing
     private let appearanceMonitor: AppearanceMonitoring
     private let updateChecker: UpdateChecker
     private let pasteboard: NSPasteboard
+    private let defaults: UserDefaults
     private let applyDelay: DispatchQueue.SchedulerTimeType.Stride
     private let logger: Logger
     private var cancellables = Set<AnyCancellable>()
@@ -48,6 +50,7 @@ final class ThemeCoordinator: ObservableObject {
         appearanceMonitor: AppearanceMonitoring = AppearanceMonitor(),
         updateChecker: UpdateChecker = UpdateChecker(),
         pasteboard: NSPasteboard = .general,
+        defaults: UserDefaults = .standard,
         applyDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(300),
         logger: Logger = Logger(subsystem: "dev.andy.XCodeShade", category: "ThemeCoordinator")
     ) {
@@ -55,6 +58,7 @@ final class ThemeCoordinator: ObservableObject {
         self.appearanceMonitor = appearanceMonitor
         self.updateChecker = updateChecker
         self.pasteboard = pasteboard
+        self.defaults = defaults
         self.applyDelay = applyDelay
         self.isDarkMode = appearanceMonitor.isDarkMode
         self.logger = logger
@@ -71,6 +75,15 @@ final class ThemeCoordinator: ObservableObject {
         guard let preferenceValue = themeID(isDark: isDarkMode) else { return nil }
 
         return theme(isDark: isDarkMode)?.displayName ?? preferenceValue
+    }
+
+    /// The slot Xcode shows right now: its own Appearance setting wins over the system.
+    var isDarkSlotInUse: Bool {
+        switch xcodeAppearance {
+        case .system: isDarkMode
+        case .light: false
+        case .dark: true
+        }
     }
 
     /// The value stored in the light or dark slot, whether or not that theme still exists.
@@ -123,10 +136,15 @@ final class ThemeCoordinator: ObservableObject {
             } else {
                 try SMAppService.mainApp.unregister()
             }
-            loginItemError = nil
+            // Registering succeeds without effect after the user turned the item off there.
+            loginItemError = enabled && SMAppService.mainApp.status == .requiresApproval
+                ? "Allow XCodeShade in System Settings → General → Login Items."
+                : nil
         } catch {
             logger.error("Login item update failed: \(error.localizedDescription, privacy: .public)")
-            loginItemError = "Couldn’t change. Move XCodeShade to Applications and try again."
+            loginItemError = enabled
+                ? "Couldn’t turn on. Move XCodeShade to Applications and try again."
+                : "Couldn’t turn off. Remove XCodeShade in System Settings → General → Login Items."
         }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -159,6 +177,12 @@ final class ThemeCoordinator: ObservableObject {
         pasteboard.setString(diagnostics.formatted, forType: .string)
     }
 
+    /// Hides the available update until a newer version is released.
+    func dismissUpdate() {
+        defaults.set(availableUpdate?.version, forKey: Self.dismissedUpdateKey)
+        availableUpdate = nil
+    }
+
     // MARK: - Private
 
     private func apply(_ theme: XcodeTheme, isDark: Bool) {
@@ -178,7 +202,11 @@ final class ThemeCoordinator: ObservableObject {
     }
 
     private func checkForUpdates() {
-        Task { availableUpdate = await updateChecker.latestUpdate() }
+        Task {
+            let update = await updateChecker.latestUpdate()
+            let isDismissed = update?.version == defaults.string(forKey: Self.dismissedUpdateKey)
+            availableUpdate = isDismissed ? nil : update
+        }
     }
 
     private func bindAppearanceChanges() {

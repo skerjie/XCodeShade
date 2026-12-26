@@ -55,46 +55,53 @@ private struct ThemesPage: View {
     @State private var choosesDark = false
     @State private var query = ""
     @State private var highlightedID: String?
+    /// Height of the unfiltered list. Kept while searching, so typing does not resize the panel.
+    @State private var listHeight = Constants.maxListHeight
     @FocusState private var isSearchFocused: Bool
 
     private enum Constants {
-        static let listHeight = 320.0
+        static let maxListHeight = 320.0
+        static let listTopID = "top"
         static let presetColumns = 3
+        static let footerHeight = 38.0
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0.0) {
             slotCards
                 .padding([.horizontal, .top], 12.0)
-            chosenSlotHint
-                .padding(.horizontal, 15.0)
-                .padding(.top, 9.0)
-            notice
-                .padding(.horizontal, 12.0)
-                .padding(.top, 8.0)
+            if hasNotice {
+                notice
+                    .padding(.horizontal, 12.0)
+                    .padding(.top, 10.0)
+            } else {
+                chosenSlotHint
+                    .padding(.horizontal, 15.0)
+                    .padding(.top, 9.0)
+            }
             if coordinator.availableThemes.isEmpty {
                 emptyState
             } else {
                 searchField
-                    .padding(.horizontal, 12.0)
-                    .padding(.vertical, 8.0)
+                    .padding(EdgeInsets(top: 8.0, leading: 12.0, bottom: 6.0, trailing: 12.0))
                 themeList
-                if !query.isEmpty {
-                    keyboardHints
-                }
             }
             updateRow
-            footer
+            if query.isEmpty {
+                footer
+            } else {
+                keyboardHints
+            }
         }
         .onAppear {
-            choosesDark = coordinator.isDarkMode
+            choosesDark = coordinator.isDarkSlotInUse
             query = ""
             highlightedID = nil
             isSearchFocused = true
         }
-        .onChange(of: coordinator.isDarkMode) { _, isDark in choosesDark = isDark }
+        .onChange(of: coordinator.isDarkSlotInUse) { _, isDark in choosesDark = isDark }
         .onChange(of: query) { _, _ in highlightedID = filteredThemes.first?.id }
-        .background(slotShortcuts)
+        .background(shortcuts)
     }
 
     // MARK: Slots
@@ -121,16 +128,15 @@ private struct ThemesPage: View {
             isDark: isDark,
             themeName: theme?.displayName ?? coordinator.themeID(isDark: isDark).map(Self.displayName(forMissing:)),
             preview: preview,
-            isInUse: coordinator.isDarkMode == isDark,
+            isInUse: coordinator.isDarkSlotInUse == isDark,
             isChosen: choosesDark == isDark,
-            isMissing: isMissing,
             action: { withAnimation(.easeOut(duration: 0.15)) { choosesDark = isDark } }
         )
     }
 
     private var chosenSlotHint: some View {
         let slot = choosesDark ? "Dark" : "Light"
-        let effect = choosesDark == coordinator.isDarkMode
+        let effect = choosesDark == coordinator.isDarkSlotInUse
             ? "Applies to Xcode right away."
             : "Applies when macOS switches to \(slot)."
 
@@ -139,11 +145,13 @@ private struct ThemesPage: View {
             .foregroundStyle(.secondary)
     }
 
-    /// ⌘1 and ⌘2 pick the slot without the mouse.
-    private var slotShortcuts: some View {
+    /// Invisible, so the shortcuts work whatever the footer shows.
+    private var shortcuts: some View {
         ZStack {
             Button("Choose Light") { choosesDark = false }.keyboardShortcut("1")
             Button("Choose Dark") { choosesDark = true }.keyboardShortcut("2")
+            Button("Settings", action: openSettings).keyboardShortcut(",")
+            Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
         }
         .opacity(0.0)
         .accessibilityHidden(true)
@@ -151,14 +159,18 @@ private struct ThemesPage: View {
 
     // MARK: Notices
 
+    private var hasNotice: Bool {
+        coordinator.isMissing(isDark: false) || coordinator.isMissing(isDark: true) || coordinator.xcodeAppearance != .system
+    }
+
     /// At most one, most urgent first: a slot that points at nothing beats a pinned Xcode.
     @ViewBuilder
     private var notice: some View {
         if let missingIsDark = [choosesDark, !choosesDark].first(where: { coordinator.isMissing(isDark: $0) }),
            let themeID = coordinator.themeID(isDark: missingIsDark) {
             NoticeView(
-                systemImage: "exclamationmark.triangle.fill",
-                tint: .red,
+                systemImage: "exclamationmark.triangle",
+                tint: .orange,
                 title: "“\(Self.displayName(forMissing: themeID))” is missing",
                 message: "Its file was deleted or renamed. Choose another theme below, or put the file back and refresh."
             ) {
@@ -167,7 +179,7 @@ private struct ThemesPage: View {
         } else if coordinator.xcodeAppearance != .system {
             let pinnedDark = coordinator.xcodeAppearance == .dark
             NoticeView(
-                systemImage: "pin.fill",
+                systemImage: "pin",
                 tint: .orange,
                 title: "Xcode is always \(pinnedDark ? "Dark" : "Light")",
                 message: "It ignores the macOS appearance, so your \(pinnedDark ? "Light" : "Dark") theme won’t show. "
@@ -181,7 +193,9 @@ private struct ThemesPage: View {
     // MARK: Search and list
 
     private var searchField: some View {
-        HStack(spacing: 6.0) {
+        let shape = RoundedRectangle(cornerRadius: 7.0, style: .continuous)
+
+        return HStack(spacing: 6.0) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("Search", text: $query)
                 .textFieldStyle(.plain)
@@ -199,8 +213,10 @@ private struct ThemesPage: View {
         }
         .padding(.horizontal, 8.0)
         .frame(height: 28.0)
-        .background(.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 7.0, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7.0, style: .continuous).strokeBorder(.primary.opacity(0.15), lineWidth: 0.5))
+        .background(.background.opacity(0.8), in: shape)
+        .overlay(shape.strokeBorder(isSearchFocused ? Color.accentColor : .primary.opacity(0.2), lineWidth: isSearchFocused ? 1.0 : 0.5))
+        // The system focus ring follows the plain text field, not the drawn field around it.
+        .background(shape.inset(by: -1.5).stroke(Color.accentColor.opacity(isSearchFocused ? 0.5 : 0.0), lineWidth: 3.0))
     }
 
     private var themeList: some View {
@@ -210,10 +226,11 @@ private struct ThemesPage: View {
 
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0.0) {
-                    if !custom.isEmpty || coordinator.hiddenClassicThemeCount > 0 {
+                VStack(alignment: .leading, spacing: 0.0) {
+                    if !custom.isEmpty || (query.isEmpty && (coordinator.hiddenClassicThemeCount > 0 || !missingThemeIDs.isEmpty)) {
                         sectionHeader("Custom")
                         importNotice
+                        missingRows
                         ForEach(custom) { theme in row(theme) }
                     }
                     if !builtIn.isEmpty {
@@ -233,15 +250,24 @@ private struct ThemesPage: View {
                 }
                 .padding(.horizontal, 6.0)
                 .padding(.bottom, 8.0)
+                .id(Constants.listTopID)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                    if query.isEmpty { listHeight = min(height, Constants.maxListHeight) }
+                }
             }
-            .frame(height: Constants.listHeight)
+            .frame(height: listHeight)
             .onAppear {
                 if let id = coordinator.theme(isDark: choosesDark)?.id {
                     proxy.scrollTo(id, anchor: .center)
                 }
             }
             .onChange(of: highlightedID) { _, id in
-                if let id { proxy.scrollTo(id) }
+                // The first row brings its section header into view too.
+                if id == filteredThemes.first?.id {
+                    proxy.scrollTo(Constants.listTopID, anchor: .top)
+                } else if let id {
+                    proxy.scrollTo(id)
+                }
             }
         }
     }
@@ -255,7 +281,8 @@ private struct ThemesPage: View {
 
     private func row(_ theme: XcodeTheme) -> some View {
         ThemeRow(
-            theme: theme,
+            name: theme.displayName,
+            query: query,
             preview: coordinator.previewContent(for: theme),
             isLight: coordinator.lightThemeID == theme.preferenceValue,
             isDark: coordinator.darkThemeID == theme.preferenceValue,
@@ -267,13 +294,35 @@ private struct ThemesPage: View {
         .contextMenu { assignMenu(theme) }
     }
 
+    /// Values of the slots whose theme is gone; one entry when both slots share it.
+    private var missingThemeIDs: [String] {
+        let ids = [false, true].filter { coordinator.isMissing(isDark: $0) }.compactMap { coordinator.themeID(isDark: $0) }
+
+        return ids.first == ids.last ? Array(ids.prefix(1)) : ids
+    }
+
+    @ViewBuilder
+    private var missingRows: some View {
+        if query.isEmpty {
+            ForEach(missingThemeIDs, id: \.self) { themeID in
+                MissingThemeRow(
+                    name: Self.displayName(forMissing: themeID),
+                    isLight: coordinator.lightThemeID == themeID,
+                    isDark: coordinator.darkThemeID == themeID,
+                    isChecked: coordinator.themeID(isDark: choosesDark) == themeID
+                )
+            }
+        }
+    }
+
     private func presetGrid(_ presets: [XcodeTheme]) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 6.0), count: Constants.presetColumns)
 
         return LazyVGrid(columns: columns, spacing: 6.0) {
             ForEach(presets) { theme in
                 PresetTile(
-                    theme: theme,
+                    name: theme.displayName,
+                    query: query,
                     isLight: coordinator.lightThemeID == theme.preferenceValue,
                     isDark: coordinator.darkThemeID == theme.preferenceValue,
                     isChecked: coordinator.themeID(isDark: choosesDark) == theme.preferenceValue,
@@ -314,22 +363,28 @@ private struct ThemesPage: View {
     }
 
     private var keyboardHints: some View {
-        HStack(spacing: 12.0) {
+        HStack(spacing: 0.0) {
             hint("↑ ↓", "Move")
+            Spacer()
             hint("↩", "Apply")
+            Spacer()
             hint("⌘1 ⌘2", "Slot")
+            Spacer()
             hint("esc", "Clear")
         }
-        .font(.caption)
+        .font(.subheadline)
         .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6.0)
+        .padding(.horizontal, 15.0)
+        .frame(height: Constants.footerHeight)
         .overlay(alignment: .top) { Divider() }
     }
 
     private func hint(_ keys: String, _ action: String) -> some View {
-        HStack(spacing: 4.0) {
-            Text(keys).fontWeight(.semibold)
+        HStack(spacing: 5.0) {
+            Text(keys)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 4.0)
+                .background(.primary.opacity(PanelFill.hovered), in: RoundedRectangle(cornerRadius: 4.0, style: .continuous))
             Text(action)
         }
     }
@@ -365,15 +420,17 @@ private struct ThemesPage: View {
     private var updateRow: some View {
         if let update = coordinator.availableUpdate {
             HStack {
-                Image(systemName: "arrow.down.circle.fill").foregroundStyle(.tint)
+                Image(systemName: "arrow.down.circle").foregroundStyle(.tint)
                 Text("XCodeShade \(update.version) is available").font(.callout)
                 Spacer()
                 Button("Download") { NSWorkspace.shared.open(update.url) }
-                    .controlSize(.small)
-                    .buttonStyle(.borderedProminent)
+                Button(action: coordinator.dismissUpdate) { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless)
+                    .help("Hide until the next version")
+                    .accessibilityLabel("Hide until the next version")
             }
-            .padding(.horizontal, 14.0)
-            .padding(.vertical, 8.0)
+            .padding(.horizontal, 15.0)
+            .frame(height: 40.0)
             .overlay(alignment: .top) { Divider() }
         }
     }
@@ -381,19 +438,18 @@ private struct ThemesPage: View {
     private var footer: some View {
         HStack {
             Button(action: openSettings) { Label("Settings", systemImage: "slider.horizontal.3") }
-                .keyboardShortcut(",")
             Spacer()
             if let version = coordinator.xcodeVersion {
-                Text("Xcode \(version)").font(.caption).foregroundStyle(.secondary)
+                Text("Xcode \(version)").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .keyboardShortcut("q")
+            Button("Quit") { NSApp.terminate(nil) }
         }
         .buttonStyle(.borderless)
+        .foregroundStyle(.primary)
         .font(.callout)
         .padding(.horizontal, 14.0)
-        .frame(height: 38.0)
+        .frame(height: Constants.footerHeight)
         .overlay(alignment: .top) { Divider() }
     }
 

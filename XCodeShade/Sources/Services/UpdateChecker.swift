@@ -48,7 +48,7 @@ struct UpdateChecker: Sendable {
             Self.isNewer(release.tagName, than: currentVersion)
         else { return nil }
 
-        return AvailableUpdate(version: release.tagName, url: release.htmlURL)
+        return AvailableUpdate(version: Self.withoutPrefix(release.tagName), url: release.htmlURL)
     }
 
     // MARK: - Version Comparison
@@ -67,9 +67,13 @@ struct UpdateChecker: Sendable {
         return false
     }
 
+    /// "v1.2.0" as people write it: "1.2.0".
+    private static func withoutPrefix(_ version: String) -> String {
+        String(version.drop(while: { $0 == "v" || $0 == "V" }))
+    }
+
     private static func numericComponents(_ version: String) -> [Int] {
-        version
-            .drop(while: { $0 == "v" || $0 == "V" })
+        withoutPrefix(version)
             .split(separator: ".")
             .map { Int($0.prefix(while: \.isNumber)) ?? 0 }
     }

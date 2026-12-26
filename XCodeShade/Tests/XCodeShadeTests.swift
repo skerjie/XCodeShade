@@ -26,6 +26,7 @@ struct ThemeCoordinatorTests {
             fetch: { throw URLError(.notConnectedToInternet) }
         ),
         pasteboard: NSPasteboard = .general,
+        defaults: UserDefaults = .standard,
         applyDelay: DispatchQueue.SchedulerTimeType.Stride = .milliseconds(1)
     ) -> ThemeCoordinator {
         ThemeCoordinator(
@@ -33,6 +34,7 @@ struct ThemeCoordinatorTests {
             appearanceMonitor: appearance,
             updateChecker: updateChecker,
             pasteboard: pasteboard,
+            defaults: defaults,
             applyDelay: applyDelay
         )
     }
@@ -271,6 +273,51 @@ struct ThemeCoordinatorTests {
         #expect(coordinator.lightThemeID == theme.preferenceValue)
         #expect(coordinator.darkThemeID == theme.preferenceValue)
     }
+
+    @Test(arguments: [
+        (XcodeAppearance.system, true),
+        (.light, false),
+        (.dark, true)
+    ])
+    func pinnedXcode_decidesWhichSlotIsInUse(appearance: XcodeAppearance, isDarkInUse: Bool) {
+        let service = MockThemeService()
+        service.appearance = appearance
+
+        let coordinator = makeCoordinator(service, MockAppearanceMonitor(isDarkMode: true))
+
+        #expect(coordinator.isDarkSlotInUse == isDarkInUse)
+    }
+
+    @Test func dismissedUpdate_staysHiddenUntilANewerVersion() async throws {
+        let suiteName = "XCodeShadeTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        func coordinator(offering version: String) -> ThemeCoordinator {
+            let json = #"{"tag_name":"v\#(version)","html_url":"https://github.com/skerjie/XCodeShade/releases"}"#
+            let checker = UpdateChecker(currentVersion: "1.0.0", fetch: { Data(json.utf8) })
+
+            return makeCoordinator(
+                MockThemeService(),
+                MockAppearanceMonitor(isDarkMode: false),
+                updateChecker: checker,
+                defaults: defaults
+            )
+        }
+
+        let first = coordinator(offering: "1.1.0")
+        try await waitUntil { first.availableUpdate != nil }
+        first.dismissUpdate()
+        #expect(first.availableUpdate == nil)
+
+        // The next launch: the same version stays hidden, a newer one does not.
+        let same = coordinator(offering: "1.1.0")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(same.availableUpdate == nil)
+
+        let newer = coordinator(offering: "1.2.0")
+        try await waitUntil { newer.availableUpdate != nil }
+        #expect(newer.availableUpdate?.version == "1.2.0")
+    }
 }
 
 struct UpdateCheckerTests {
@@ -296,7 +343,7 @@ struct UpdateCheckerTests {
 
         let update = await checker.latestUpdate()
 
-        #expect(update?.version == "v1.1.0")
+        #expect(update?.version == "1.1.0")
         #expect(update?.url.absoluteString == "https://github.com/skerjie/XCodeShade/releases/tag/v1.1.0")
     }
 

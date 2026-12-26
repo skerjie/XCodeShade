@@ -13,9 +13,17 @@ extension ThemeCoordinator {
     }
 }
 
+// MARK: - PanelFill
+/// Neutral fill strengths shared by cards, tiles, rows and notices.
+enum PanelFill {
+    static let resting = 0.045
+    static let hovered = 0.07
+    static let pressed = 0.12
+}
+
 // MARK: - SlotCard
 /// The Light or Dark slot: its theme, whether it is in use, and whether the list below is
-/// choosing for it.
+/// choosing for it. The slot in use is the wider card, so the two states never look alike.
 struct SlotCard: View {
 
     let isDark: Bool
@@ -23,37 +31,47 @@ struct SlotCard: View {
     let preview: ThemePreview.Content
     let isInUse: Bool
     let isChosen: Bool
-    let isMissing: Bool
     let action: () -> Void
+
+    private enum Constants {
+        static let inUseWidth = 200.0
+        static let otherWidth = 128.0
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10.0, style: .continuous)
 
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0.0) {
-                ThemePreview(content: preview, style: .large)
-                HStack(spacing: 4.0) {
-                    Image(systemName: isDark ? "moon" : "sun.max")
-                    Text(isDark ? "Dark" : "Light")
-                    Spacer(minLength: 4.0)
-                    if isMissing {
-                        pill("File missing", tint: .red)
-                    } else if isInUse {
-                        pill("In use", tint: .primary)
+                ThemePreview(content: preview, style: isInUse ? .wide : .narrow)
+                Group {
+                    HStack(spacing: 4.0) {
+                        Image(systemName: isDark ? "moon" : "sun.max")
+                        Text(isDark ? "Dark" : "Light")
+                        Spacer(minLength: 4.0)
+                        if isInUse {
+                            Text("In use")
+                                .fontWeight(.medium)
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 6.0)
+                                .background(.primary.opacity(PanelFill.hovered), in: Capsule())
+                        }
                     }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8.0)
+                    Text(themeName ?? "Not set")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(themeName == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(themeName ?? "")
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.top, 8.0)
-                Text(themeName ?? "Not set")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(isMissing ? .red : (themeName == nil ? .secondary : .primary))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(themeName ?? "")
+                .padding(.horizontal, 3.0)
             }
-            .padding(EdgeInsets(top: 6.0, leading: 6.0, bottom: 8.0, trailing: 6.0))
-            .background(isChosen ? AnyShapeStyle(Color.accentColor.opacity(0.12)) : AnyShapeStyle(.fill.quaternary), in: shape)
+            .padding(EdgeInsets(top: 6.0, leading: 6.0, bottom: 9.0, trailing: 6.0))
+            .frame(width: isInUse ? Constants.inUseWidth : Constants.otherWidth)
+            .background(isChosen ? Color.accentColor.opacity(0.1) : .primary.opacity(PanelFill.resting), in: shape)
             .overlay(shape.strokeBorder(isChosen ? Color.accentColor : .clear, lineWidth: 2.0))
             .contentShape(shape)
         }
@@ -61,15 +79,6 @@ struct SlotCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(isDark ? "Dark" : "Light") theme, \(themeName ?? "not set")\(isInUse ? ", in use" : "")")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-
-    private func pill(_ title: String, tint: Color) -> some View {
-        Text(title)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 6.0)
-            .padding(.vertical, 1.0)
-            .background(tint.opacity(0.1), in: Capsule())
     }
 }
 
@@ -90,7 +99,61 @@ struct SlotBadges: View {
             }
         }
         .font(.system(size: 11.0))
-        .foregroundStyle(.secondary)
+    }
+}
+
+// MARK: - ThemeButtonStyle
+/// Background of a list row or preset tile in each of its states. The keyboard highlight
+/// looks like a selected row in a system list, so it cannot be mistaken for hover.
+struct ThemeButtonStyle: ButtonStyle {
+
+    let restingFill: Double
+    let isHovered: Bool
+    let isHighlighted: Bool
+    let isOutlined: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7.0, style: .continuous)
+        let fill = configuration.isPressed ? PanelFill.pressed : (isHovered ? PanelFill.hovered : restingFill)
+        let background = if isHighlighted {
+            Color(nsColor: .selectedContentBackgroundColor)
+        } else if isOutlined {
+            Color.accentColor.opacity(0.1)
+        } else {
+            Color.primary.opacity(fill)
+        }
+
+        configuration.label
+            .foregroundStyle(isHighlighted ? Color(nsColor: .alternateSelectedControlTextColor) : .primary)
+            .background(background, in: shape)
+            .overlay(shape.strokeBorder(isOutlined && !isHighlighted ? Color.accentColor : .clear, lineWidth: 1.5))
+            .contentShape(shape)
+    }
+}
+
+// MARK: - ThemeName
+/// A theme name with the part that matches the search in bold.
+struct ThemeName: View {
+
+    let name: String
+    let query: String
+    let isChecked: Bool
+
+    var body: some View {
+        Text(highlighted)
+            .fontWeight(isChecked ? .semibold : .regular)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var highlighted: AttributedString {
+        var text = AttributedString(name)
+        if let match = text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) {
+            text[match].inlinePresentationIntent = .stronglyEmphasized
+        }
+
+        return text
     }
 }
 
@@ -98,7 +161,8 @@ struct SlotBadges: View {
 /// One theme in the list. A click puts it into the chosen slot.
 struct ThemeRow: View {
 
-    let theme: XcodeTheme
+    let name: String
+    let query: String
     let preview: ThemePreview.Content
     let isLight: Bool
     let isDark: Bool
@@ -112,35 +176,61 @@ struct ThemeRow: View {
         Button(action: action) {
             HStack(spacing: 10.0) {
                 ThemePreview(content: preview, style: .compact)
-                Text(theme.displayName)
-                    .fontWeight(isChecked ? .semibold : .regular)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ThemeName(name: name, query: query, isChecked: isChecked)
                 SlotBadges(isLight: isLight, isDark: isDark)
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11.0, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .opacity(isChecked ? 1.0 : 0.0)
-                    .accessibilityHidden(!isChecked)
+                if isChecked {
+                    Checkmark()
+                }
             }
             .padding(.horizontal, 9.0)
             .frame(height: 34.0)
-            .background(rowBackground, in: RoundedRectangle(cornerRadius: 7.0, style: .continuous))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help(theme.displayName)
+        .buttonStyle(ThemeButtonStyle(
+            restingFill: 0.0,
+            isHovered: isHovered,
+            isHighlighted: isHighlighted,
+            isOutlined: false
+        ))
+        .help(name)
         .onHover { isHovered = $0 }
         .accessibilityAddTraits(isChecked ? .isSelected : [])
     }
+}
 
-    private var rowBackground: AnyShapeStyle {
-        if isHighlighted {
-            return AnyShapeStyle(Color.accentColor.opacity(0.22))
+// MARK: - MissingThemeRow
+/// The theme a slot still points at after its file is gone. It cannot be chosen.
+struct MissingThemeRow: View {
+
+    let name: String
+    let isLight: Bool
+    let isDark: Bool
+    let isChecked: Bool
+
+    var body: some View {
+        HStack(spacing: 10.0) {
+            ThemePreview(content: .missing, style: .compact)
+            ThemeName(name: name, query: "", isChecked: isChecked)
+            Text("File missing").font(.subheadline)
+            SlotBadges(isLight: isLight, isDark: isDark)
+            if isChecked {
+                Checkmark()
+            }
         }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 9.0)
+        .frame(height: 34.0)
+        .accessibilityElement(children: .combine)
+    }
+}
 
-        return isHovered ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear)
+// MARK: - Checkmark
+private struct Checkmark: View {
+
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 11.0, weight: .semibold))
+            .foregroundStyle(.tint)
+            .accessibilityHidden(true)
     }
 }
 
@@ -148,7 +238,8 @@ struct ThemeRow: View {
 /// An Xcode 26+ preset: a name tile, since its colors are not on disk.
 struct PresetTile: View {
 
-    let theme: XcodeTheme
+    let name: String
+    let query: String
     let isLight: Bool
     let isDark: Bool
     let isChecked: Bool
@@ -158,25 +249,21 @@ struct PresetTile: View {
     @State private var isHovered = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 7.0, style: .continuous)
-
         Button(action: action) {
             HStack(spacing: 4.0) {
-                Text(theme.displayName)
-                    .fontWeight(isChecked ? .semibold : .regular)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ThemeName(name: name, query: query, isChecked: isChecked)
                 SlotBadges(isLight: isLight, isDark: isDark)
             }
-            .padding(.horizontal, 9.0)
-            .frame(height: 34.0)
-            .background(isHighlighted || isHovered ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.quaternary), in: shape)
-            .overlay(shape.strokeBorder(isChecked ? Color.accentColor : .clear, lineWidth: 1.5))
-            .contentShape(shape)
+            .padding(.horizontal, 8.0)
+            .frame(height: 32.0)
         }
-        .buttonStyle(.plain)
-        .help(theme.displayName)
+        .buttonStyle(ThemeButtonStyle(
+            restingFill: PanelFill.resting,
+            isHovered: isHovered,
+            isHighlighted: isHighlighted,
+            isOutlined: isChecked
+        ))
+        .help(name)
         .onHover { isHovered = $0 }
         .accessibilityAddTraits(isChecked ? .isSelected : [])
     }
@@ -197,19 +284,21 @@ struct NoticeView<Actions: View>: View {
             Image(systemName: systemImage)
                 .foregroundStyle(tint)
                 .font(.system(size: 14.0))
-            VStack(alignment: .leading, spacing: 3.0) {
-                Text(title).font(.callout.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2.0) {
+                Text(title).fontWeight(.semibold)
                 Text(message)
-                    .font(.subheadline)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 6.0) { actions }
-                    .controlSize(.small)
-                    .padding(.top, 4.0)
+                if Actions.self != EmptyView.self {
+                    HStack(spacing: 8.0) { actions }
+                        .padding(.top, 6.0)
+                }
             }
             Spacer(minLength: 0.0)
         }
-        .padding(10.0)
-        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 9.0, style: .continuous))
+        .padding(.horizontal, 11.0)
+        .padding(.vertical, 10.0)
+        .background(.primary.opacity(PanelFill.resting), in: RoundedRectangle(cornerRadius: 9.0, style: .continuous))
     }
 }

@@ -7,8 +7,12 @@ import SwiftUI
 struct ThemePreview: View {
 
     enum Style {
+        /// Colored bars in a list row.
         case compact
-        case large
+        /// Code in the card of the slot that is not in use.
+        case narrow
+        /// Code in the card of the slot in use.
+        case wide
     }
 
     enum Content {
@@ -23,15 +27,15 @@ struct ThemePreview: View {
 
     private enum Constants {
         static let compactSize = CGSize(width: 40.0, height: 24.0)
-        static let largeHeight = 76.0
+        static let codeHeight = 76.0
         static let compactRadius = 5.0
-        static let largeRadius = 6.0
+        static let codeRadius = 6.0
         /// Relative widths of the compact bars, so they read as code rather than stripes.
         static let barWidths: [CGFloat] = [0.72, 0.48, 0.9, 0.4]
         static let barHeight = 2.5
-        static let codeFontSize = 10.5
-        /// A role the file leaves out is drawn in plain text color, dimmed.
-        static let missingRoleOpacity = 0.55
+        static let narrowFontSize = 9.0
+        static let wideFontSize = 11.5
+        static let codeLineHeight = 14.5
     }
 
     var body: some View {
@@ -39,15 +43,23 @@ struct ThemePreview: View {
 
         contentView
             .frame(width: style == .compact ? Constants.compactSize.width : nil)
-            .frame(maxWidth: style == .large ? .infinity : nil)
-            .frame(height: style == .compact ? Constants.compactSize.height : Constants.largeHeight)
+            .frame(maxWidth: style == .compact ? nil : .infinity)
+            .frame(height: style == .compact ? Constants.compactSize.height : Constants.codeHeight)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.primary.opacity(0.18), lineWidth: 0.5))
+            .overlay { if hasBorder { shape.strokeBorder(.primary.opacity(0.18), lineWidth: 0.5) } }
             .accessibilityHidden(true)
     }
 
+    /// A missing theme has its own dashed frame.
+    private var hasBorder: Bool {
+        switch content {
+        case .palette, .placeholder: true
+        case .missing: false
+        }
+    }
+
     private var radius: CGFloat {
-        style == .compact ? Constants.compactRadius : Constants.largeRadius
+        style == .compact ? Constants.compactRadius : Constants.codeRadius
     }
 
     @ViewBuilder
@@ -59,7 +71,7 @@ struct ThemePreview: View {
                 switch style {
                 case .compact:
                     bars(palette)
-                case .large:
+                case .narrow, .wide:
                     code(palette)
                 }
             }
@@ -88,33 +100,37 @@ struct ThemePreview: View {
 
     private func code(_ palette: ThemePalette) -> some View {
         let plain = plainColor(palette)
+        // A role the file leaves out is drawn in the plain text color.
         func role(_ color: NSColor?) -> Color {
-            color.map { Color(nsColor: $0) } ?? plain.opacity(Constants.missingRoleOpacity)
+            color.map { Color(nsColor: $0) } ?? plain
         }
 
         return VStack(alignment: .leading, spacing: 0.0) {
-            Text("// preview").foregroundStyle(role(palette.comment))
-            Text("let").foregroundStyle(role(palette.keyword))
-                + Text(" shade: ").foregroundStyle(plain)
-                + Text("Theme").foregroundStyle(role(palette.type))
-            Text("  = load(").foregroundStyle(plain)
-                + Text("\"Dusk\"").foregroundStyle(role(palette.string))
-                + Text(")").foregroundStyle(plain)
-            Text("return").foregroundStyle(role(palette.keyword))
-                + Text(" shade").foregroundStyle(plain)
+            Group {
+                Text("// preview").foregroundStyle(role(palette.comment))
+                Text("let").foregroundStyle(role(palette.keyword))
+                    + Text(" shade: ").foregroundStyle(plain)
+                    + Text("Theme").foregroundStyle(role(palette.type))
+                Text("  = load(").foregroundStyle(plain)
+                    + Text("\"Dusk\"").foregroundStyle(role(palette.string))
+                    + Text(")").foregroundStyle(plain)
+                Text("return").foregroundStyle(role(palette.keyword))
+                    + Text(" shade").foregroundStyle(plain)
+            }
+            .frame(height: Constants.codeLineHeight)
         }
-        .font(.system(size: Constants.codeFontSize, design: .monospaced))
-        .lineSpacing(2.0)
+        .font(.system(size: style == .wide ? Constants.wideFontSize : Constants.narrowFontSize, design: .monospaced))
         .lineLimit(1)
-        .padding(.horizontal, 9.0)
-        .padding(.vertical, 8.0)
+        .fixedSize()
+        .padding(.horizontal, 10.0)
+        .padding(.vertical, 9.0)
     }
 
     @ViewBuilder
     private func placeholder(label: String?) -> some View {
         ZStack {
             Rectangle().fill(.fill.tertiary)
-            if style == .large {
+            if style != .compact {
                 VStack(spacing: 4.0) {
                     Text("{ }").font(.system(size: 20.0, weight: .medium, design: .monospaced))
                     if let label {
@@ -131,11 +147,13 @@ struct ThemePreview: View {
     private var missing: some View {
         ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Color.red.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [4.0, 3.0]))
-            // The slot card already says "File missing" next to it.
-            Image(systemName: "questionmark.square.dashed")
-                .font(style == .large ? .title2 : .body)
-                .foregroundStyle(.red)
+                .strokeBorder(.primary.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [4.0, 3.0]))
+            if style != .compact {
+                VStack(spacing: 5.0) {
+                    Image(systemName: "exclamationmark.triangle").font(.title3).foregroundStyle(.orange)
+                    Text("File missing").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
