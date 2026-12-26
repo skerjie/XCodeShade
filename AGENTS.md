@@ -43,10 +43,13 @@ XCodeShade/Sources/
 │   └── ThemeCoordinator.swift   # @MainActor state owner + appearance/theme synchronization
 └── Views/
     ├── ThemePanelView.swift     # Panel: slot cards, search, theme list, notices, footer
-    ├── ThemePanelComponents.swift # SlotCard, ThemeRow, PresetTile, NoticeView
+    ├── ThemePanelComponents.swift # SlotCard, ThemeRow, PresetTile, NoticeView, actionButtonStyle
     ├── ThemePreview.swift       # Compact bars / large code preview, placeholders
     ├── SettingsPage.swift       # Panel's second page: login item, folder, diagnostics, about
     └── WelcomeView.swift        # First-launch window (shown once, `didShowWelcome`)
+
+XCodeShade/Resources/
+└── Localizable.xcstrings        # Every interface string; Xcode generates a symbol per key
 
 XCodeShade/Tests/
 └── XCodeShadeTests.swift        # Unit tests for coordinator/service critical logic
@@ -54,6 +57,9 @@ XCodeShade/Tests/
 scripts/
 ├── generate-appicon.swift       # Draws AppIcon.appiconset from code
 └── release.sh                   # Release build -> Developer ID -> notarize -> staple
+
+.github/workflows/ci.yml         # Build + tests on every push and pull request
+Casks/xcodeshade.rb              # Homebrew Cask draft; sha256 is a placeholder until a release
 ```
 
 ## Runtime Model
@@ -76,7 +82,7 @@ scripts/
 - `XcodeTheme.preferenceValue` is what a slot holds: a classic file name with extension
   (`Default (Dark).xccolortheme`), a preset name (`Sunrise`) or a saved recipe UUID.
 - App writes Xcode preferences through `CFPreferences` in domain `com.apple.dt.Xcode`.
-- `ThemeCoordinator` subscribes to `AppearanceMonitor.$isDarkMode`; when system appearance changes, it reapplies the configured slot (light/dark) for current appearance.
+- `ThemeCoordinator` subscribes to `AppearanceMonitor.$isDarkMode`; when system appearance changes, it reapplies the slot in use.
   On Xcode 26+ (`ThemeServicing.switchesSlotsWithAppearance`) Xcode picks the slot itself,
   so neither launch nor an appearance change writes anything there; only explicit panel
   choices do. The `IDEAppearance` nudge is classic-only for the same reason.
@@ -111,7 +117,9 @@ key immediately, with no `IDEAppearance` nudge.
 
 ### App domain
 
-- At the moment app-specific theme mode keys are not used; source of truth is directly in Xcode preferences.
+- Themes are never stored here; the source of truth is Xcode's preferences.
+- `didShowWelcome` — the first-launch window was shown.
+- `dismissedUpdateVersion` — the release whose Download row the user hid. A newer one shows again.
 - Launch at Login is not a preference key: it is `SMAppService.mainApp`, owned by macOS.
 
 ## Why auto-switch can fail (and what was fixed)
@@ -129,7 +137,7 @@ Fix implemented:
 - Added Combine subscription in `ThemeCoordinator` to reapply current slot on system appearance updates.
 - Switched appearance detection to global defaults (`AppleInterfaceStyle`), read through
   `CFPreferences` and polled until the value actually changes after the notification.
-- On apply, now writes both slot key (`XC...`) and active key (`DVT...`) for deterministic runtime update.
+- On apply, writes the slot key (`XC...`) and, for the slot in use, the active key (`DVT...`).
 - Preferences writes migrated from shell `defaults` to `CFPreferences` API.
 - Added diagnostics menu action (`Copy Diagnostics`, onto the pasteboard).
 
@@ -161,6 +169,15 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
    immediately so the menu never lies, while the preference write is debounced: flipping
    the system appearance back and forth would otherwise rewrite Xcode's preferences once
    per flip. Do not fold them back together.
+9. "In use" means `ThemeCoordinator.isDarkSlotInUse`, not `isDarkMode`: Xcode pinned to Light
+   or Dark ignores the system. The classic active key is written only for that slot
+   (`applyTheme(_:isDark:isInUse:)`), otherwise choosing a light theme in dark mode would
+   turn the editor light at once.
+10. Xcode changes its preferences while the app runs. `CFPreferencesStore` synchronizes before
+    every read, and the panel calls `syncWithXcode()` on opening. A stale read would be
+    written back over the theme chosen in Xcode.
+11. `DVTWorkspaceThemeSettings` that cannot be decoded is left alone. Treating it as empty
+    would erase the other slot on the next write.
 
 ## Update Check
 
@@ -170,7 +187,8 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
   "no releases yet" must all look identical to "no update".
 - Versions are compared component-wise as integers. String comparison would rank 1.9
   above 1.10.
-- The release URL is used with `NSWorkspace.open`, so its host is checked before use.
+- The release URL is used with `NSWorkspace.open`, so its scheme and host are checked
+  before use.
 - There is no Sparkle and no auto-install: Homebrew Cask is the intended update path,
   and this check only covers people who downloaded the zip directly.
 
@@ -179,6 +197,8 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 - Debug uses automatic signing so local runs stay painless.
 - Release is manual, `Developer ID Application`, team `QMNXFRSMX5`, hardened runtime on —
   all three are required for notarization.
+- `release.sh` signs with the entitlements *file*. Xcode adds `get-task-allow` to the build it
+  signs itself, and notarization rejects that, so never use `--preserve-metadata=entitlements`.
 - `scripts/release.sh` expects a notarytool keychain profile named `XCodeShade`; create it
   once with `xcrun notarytool store-credentials` (the script header has the full command).
 
@@ -196,9 +216,13 @@ data-corruption bug, so keep them in mind before editing `ThemeService`/`ThemeCo
 - The panel is `.menuBarExtraStyle(.window)`: plain SwiftUI, no `NavigationStack` (no room
   for its toolbar), so Settings is a second page switched by state. It stays open after a
   theme click so themes can be tried in a row; Esc clears the search, then closes it.
-- The list writes to the *chosen* slot card, which starts as the slot of the current
-  appearance on every opening. A slot that points at a deleted theme is derived
+- The list writes to the *chosen* slot card, which starts as the slot in use
+  on every opening. A slot that points at a deleted theme is derived
   (`ThemeCoordinator.isMissing(isDark:)`), not stored as a message.
+- Interface text goes into `Localizable.xcstrings` and is used through the generated symbol,
+  not as a string literal.
+- Liquid Glass is only for buttons that act, through `actionButtonStyle(isProminent:)`, which
+  falls back to bordered styles before macOS 26. Rows, tiles and cards are content.
 - If `IDEAppearance` in Xcode is manually pinned to Light/Dark, Xcode stops following the
   system, so slot switching has no visible effect. The app preserves that setting rather
   than resetting it.

@@ -73,7 +73,7 @@ choice rather than resetting it.
 ## Privacy
 
 On launch and once a day the app asks the GitHub releases API whether a newer version
-exists, and shows a Download row in the panel if so. Nothing else leaves your machine, and
+exists, and shows a Download row in the panel if so. You can hide it until the next version. Nothing else leaves your machine, and
 any failure is silent. There is no auto-install and no analytics.
 
 ## Build
