@@ -181,7 +181,7 @@ machine, and there is no analytics. Updates are handled by [Sparkle](https://spa
 
 ## Build
 
-You need Xcode 27 and [Tuist](https://tuist.dev).
+You need Xcode 27 and [Tuist](https://tuist.dev) 4.218 or later.
 
 ```bash
 tuist install

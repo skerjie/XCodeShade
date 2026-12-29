@@ -181,7 +181,7 @@ Xcode 27 и новее хранят оба слота в одном значен
 
 ## Сборка
 
-Нужны Xcode 27 и [Tuist](https://tuist.dev).
+Нужны Xcode 27 и [Tuist](https://tuist.dev) 4.218 или новее.
 
 ```bash
 tuist install
